@@ -1,5 +1,6 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
+const path = require('node:path');
 
 function collect(args, timeout = 10000) {
   return new Promise((resolve, reject) => {
@@ -77,16 +78,29 @@ class AdbRunner {
   }
 
   async run(command, serial, savePath = null) {
+    this.runArgs(command, shellArgs(serial, command), savePath, savePath ? 120000 : 30000);
+  }
+
+  push(filePath, serial) {
+    const destination = `/sdcard/${path.basename(filePath)}`;
+    const command = {
+      id: '__push__',
+      label: '推送文件',
+      commandLine: `adb push "${filePath}" "${destination}"`
+    };
+    this.runArgs(command, ['-s', serial, 'push', filePath, destination]);
+  }
+
+  runArgs(command, args, savePath = null, timeout = null) {
     this.stop();
     const sequence = this.sequence;
-    const args = shellArgs(serial, command);
     const child = this.spawnAdb('adb', args, { windowsHide: true, shell: false });
     this.child = child;
-    this.send({ type: 'start', id: command.id, label: command.label, shell: command.shell_command });
+    this.send({ type: 'start', id: command.id, label: command.label, shell: command.shell_command, commandLine: command.commandLine });
     let stdout = '';
     let stderr = '';
     let failed = false;
-    const timer = setTimeout(() => child.kill(), savePath ? 120000 : 30000);
+    const timer = timeout === null ? null : setTimeout(() => child.kill(), timeout);
     child.stdout.on('data', (data) => {
       if (sequence !== this.sequence) return;
       stdout += data.toString();
@@ -112,12 +126,14 @@ class AdbRunner {
     });
   }
 
-  async install(apkPath, serial) {
+  async install(apkPath, serial, useArm64 = false) {
     this.stop();
     const sequence = this.sequence;
-    this.send({ type: 'start', id: '__install__', label: '安装 APK', shell: apkPath });
+    const installArgs = useArm64 ? ['--abi', 'arm64-v8a', '-r'] : ['-r', '-g'];
+    const label = useArm64 ? '兼容安装 APK（arm64-v8a）' : '安装 APK';
+    this.send({ type: 'start', id: '__install__', label, shell: apkPath });
     const attempt = (bypass = false) => {
-      const args = ['-s', serial, 'install', ...(bypass ? ['--bypass-low-target-sdk-block'] : []), '-r', '-g', apkPath];
+      const args = ['-s', serial, 'install', ...(bypass ? ['--bypass-low-target-sdk-block'] : []), ...installArgs, apkPath];
       const child = this.spawnAdb('adb', args, { windowsHide: true, shell: false });
       this.child = child;
       let failed = false;

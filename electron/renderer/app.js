@@ -43,8 +43,10 @@ function renderDevice() {
   $('device-dot').className = `status-dot ${connected ? 'connected' : device.state === 'disconnected' ? '' : 'error'}`;
   $('overview-device').textContent = connected ? device.serial : (names[device.state] || '检测中');
   $('overview-root').textContent = connected ? (device.root ? '已获得' : '未获得') : '—';
-  $('install-apk').disabled = !connected;
-  document.querySelector('[data-rail-tool="install-apk"]').disabled = !connected;
+  for (const id of ['install-apk', 'install-apk-arm64', 'push-file']) {
+    $(id).disabled = !connected;
+    document.querySelector(`[data-rail-tool="${id}"]`).disabled = !connected;
+  }
   renderDisplayInfo();
   renderCards();
 }
@@ -229,7 +231,7 @@ function onAdbEvent(event) {
     running = true;
     activeId = event.id;
     $('output-label').textContent = event.label;
-    $('output-shell').textContent = event.id === '__install__' ? event.shell : `adb shell ${event.shell}`;
+    $('output-shell').textContent = event.commandLine || (event.id === '__install__' ? event.shell : `adb shell ${event.shell}`);
     $('saved-path').hidden = true;
     $('compare-note').hidden = true;
     setOutput('');
@@ -248,9 +250,10 @@ function onAdbEvent(event) {
   if (event.type === 'complete') {
     running = false;
     output = event.output || '操作已完成，没有返回内容。';
-    if (!event.savedPath && workspace === 'commands' && $('compare-toggle').checked && previous.has(event.id)) showComparison(previous.get(event.id), output);
+    const compare = event.id !== '__push__' && !event.savedPath && workspace === 'commands' && $('compare-toggle').checked;
+    if (compare && previous.has(event.id)) showComparison(previous.get(event.id), output);
     else setOutput(output);
-    if (!event.savedPath && workspace === 'commands' && $('compare-toggle').checked) previous.set(event.id, output);
+    if (compare) previous.set(event.id, output);
     if (event.savedPath) {
       $('saved-path').textContent = `已保存至 ${event.savedPath}`;
       $('saved-path').hidden = false;
@@ -387,7 +390,19 @@ document.querySelectorAll('[data-close]').forEach((button) => button.addEventLis
 $('reorder').addEventListener('click', () => { reorder = !reorder; $('reorder').classList.toggle('active', reorder); $('reorder').textContent = reorder ? '完成排序' : '调整顺序'; renderCards(); });
 $('refresh-device').addEventListener('click', async () => { updateDevice(await api.checkDevice()); toast(device.state === 'connected' ? '设备已连接' : device.message); });
 $('refresh-display').addEventListener('click', refreshDisplayInfo);
-$('install-apk').addEventListener('click', async () => { try { await api.installApk(); } catch (error) { toast(error.message); } });
+for (const id of ['install-apk', 'install-apk-arm64']) {
+  $(id).addEventListener('click', async () => {
+    try { await api.installApk(id === 'install-apk-arm64'); }
+    catch (error) { toast(error.message); }
+  });
+}
+$('choose-apk-directory').addEventListener('click', async () => {
+  try {
+    const directory = await api.chooseApkDirectory();
+    if (directory) toast(`APK 目录已保存：${directory}`);
+  } catch (error) { toast(error.message); }
+});
+$('push-file').addEventListener('click', async () => { try { await api.pushFile(); } catch (error) { toast(error.message); } });
 document.querySelectorAll('.choose-log-path').forEach((button) => button.addEventListener('click', async () => {
   try {
     const selected = await api.chooseLogPath(button.dataset.kind);

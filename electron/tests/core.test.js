@@ -59,41 +59,73 @@ test('targets the selected device with adb root', async () => {
   assert.deepEqual(received, { args: ['-s', 'ABC', 'root'], timeout: 10000 });
 });
 
-test('retries a deprecated SDK install once with the bypass flag and keeps -g', async () => {
-  const apkPath = 'C:\\apps\\old target.apk';
-  const calls = [];
-  const events = [];
-  const responses = [
-    { code: 1, stderr: 'Failure [INSTALL_FAILED_DEPRECATED_SDK_VERSION: found 20]' },
-    { code: 0, stdout: 'Success' }
-  ];
-  const terminal = new Promise((resolve) => {
-    const runner = new AdbRunner((event) => {
-      events.push(event);
-      if (event.type === 'complete' || event.type === 'error') resolve(event);
-    }, (file, args) => {
-      calls.push({ file, args });
-      const child = new EventEmitter();
-      child.stdout = new EventEmitter();
-      child.stderr = new EventEmitter();
-      child.kill = () => {};
-      const response = responses.shift();
-      setImmediate(() => {
-        if (response.stdout) child.stdout.emit('data', Buffer.from(response.stdout));
-        if (response.stderr) child.stderr.emit('data', Buffer.from(response.stderr));
-        child.emit('close', response.code);
+for (const [mode, useArm64, installArgs] of [
+  ['standard', false, ['-r', '-g']],
+  ['arm64-v8a', true, ['--abi', 'arm64-v8a', '-r']]
+]) {
+  test(`retries a deprecated SDK install once and keeps ${mode} arguments`, async () => {
+    const apkPath = 'C:\\apps\\old target.apk';
+    const calls = [];
+    const events = [];
+    const responses = [
+      { code: 1, stderr: 'Failure [INSTALL_FAILED_DEPRECATED_SDK_VERSION: found 20]' },
+      { code: 0, stdout: 'Success' }
+    ];
+    const terminal = new Promise((resolve) => {
+      const runner = new AdbRunner((event) => {
+        events.push(event);
+        if (event.type === 'complete' || event.type === 'error') resolve(event);
+      }, (file, args) => {
+        calls.push({ file, args });
+        const child = new EventEmitter();
+        child.stdout = new EventEmitter();
+        child.stderr = new EventEmitter();
+        child.kill = () => {};
+        const response = responses.shift();
+        setImmediate(() => {
+          if (response.stdout) child.stdout.emit('data', Buffer.from(response.stdout));
+          if (response.stderr) child.stderr.emit('data', Buffer.from(response.stderr));
+          child.emit('close', response.code);
+        });
+        return child;
       });
-      return child;
+      runner.install(apkPath, 'DEVICE', useArm64);
     });
-    runner.install(apkPath, 'DEVICE');
+    const result = await terminal;
+    assert.equal(result.type, 'complete');
+    assert.match(result.output, /兼容参数重试.*Success/s);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0].args, ['-s', 'DEVICE', 'install', ...installArgs, apkPath]);
+    assert.deepEqual(calls[1].args, ['-s', 'DEVICE', 'install', '--bypass-low-target-sdk-block', ...installArgs, apkPath]);
+    assert.ok(events.some((event) => event.type === 'chunk' && event.text.includes('兼容参数重试')));
   });
-  const result = await terminal;
-  assert.equal(result.type, 'complete');
-  assert.match(result.output, /兼容参数重试.*Success/s);
-  assert.equal(calls.length, 2);
-  assert.deepEqual(calls[0].args, ['-s', 'DEVICE', 'install', '-r', '-g', apkPath]);
-  assert.deepEqual(calls[1].args, ['-s', 'DEVICE', 'install', '--bypass-low-target-sdk-block', '-r', '-g', apkPath]);
-  assert.ok(events.some((event) => event.type === 'chunk' && event.text.includes('兼容参数重试')));
+}
+
+test('pushes a file with spaces and Chinese characters to /sdcard/ using its original name', () => {
+  const filePath = path.resolve('media', '旅行 & 片段.mp4');
+  const destination = '/sdcard/旅行 & 片段.mp4';
+  const events = [];
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  const runner = new AdbRunner((event) => events.push(event), (file, args, options) => {
+    assert.equal(file, 'adb');
+    assert.deepEqual(args, ['-s', 'DEVICE', 'push', filePath, destination]);
+    assert.equal(options.shell, false);
+    return child;
+  });
+
+  runner.push(filePath, 'DEVICE');
+  child.stdout.emit('data', '1 file pushed\n');
+  child.emit('close', 0);
+  assert.match(events.find((event) => event.type === 'start').commandLine, /adb push .*"\/sdcard\/旅行 & 片段.mp4"/);
+  assert.equal(events.at(-1).type, 'complete');
+  assert.equal(events.at(-1).output, '1 file pushed');
+
+  runner.push(filePath, 'DEVICE');
+  child.stderr.emit('data', 'Permission denied\n');
+  child.emit('close', 1);
+  assert.deepEqual(events.at(-1), { type: 'error', message: 'Permission denied' });
 });
 
 test('matches the MIPI CLK workbook sample and divider rounding', () => {

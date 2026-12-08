@@ -13,7 +13,9 @@ contextBridge.exposeInMainWorld('dashboard', {
   chooseLogPath: (kind) => ipcRenderer.invoke('logs:path:choose', kind),
   captureLog: (kind, filePath) => ipcRenderer.invoke('logs:capture', kind, filePath),
   stop: () => ipcRenderer.invoke('adb:stop'),
-  installApk: () => ipcRenderer.invoke('apk:install'),
+  installApk: (useArm64 = false) => ipcRenderer.invoke('apk:install', useArm64),
+  chooseApkDirectory: () => ipcRenderer.invoke('apk:directory:choose'),
+  pushFile: () => ipcRenderer.invoke('adb:push'),
   saveOutput: (content) => ipcRenderer.invoke('output:save', content),
   onAdbEvent: (handler) => ipcRenderer.on('adb:event', (_event, data) => handler(data)),
   onDeviceChanged: (handler) => ipcRenderer.on('device:changed', (_event, data) => handler(data))
