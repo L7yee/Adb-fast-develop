@@ -126,13 +126,12 @@ class AdbRunner {
     });
   }
 
-  async install(apkPath, serial, useArm64 = false) {
+  async install(apkPath, serial) {
     this.stop();
     const sequence = this.sequence;
-    const installArgs = useArm64 ? ['--abi', 'arm64-v8a', '-r'] : ['-r', '-g'];
-    const label = useArm64 ? '兼容安装 APK（arm64-v8a）' : '安装 APK';
-    this.send({ type: 'start', id: '__install__', label, shell: apkPath });
-    const attempt = (bypass = false) => {
+    this.send({ type: 'start', id: '__install__', label: '安装 APK', shell: apkPath });
+    const attempt = (useArm64 = false, bypass = false) => {
+      const installArgs = useArm64 ? ['--abi', 'arm64-v8a', '-r'] : ['-r', '-g'];
       const args = ['-s', serial, 'install', ...(bypass ? ['--bypass-low-target-sdk-block'] : []), ...installArgs, apkPath];
       const child = this.spawnAdb('adb', args, { windowsHide: true, shell: false });
       this.child = child;
@@ -154,11 +153,19 @@ class AdbRunner {
         if (sequence !== this.sequence) return;
         this.child = null;
         if (failed) return;
-        if (code !== 0 && !bypass && output.includes('INSTALL_FAILED_DEPRECATED_SDK_VERSION')) {
+        if (code === 0) {
+          const result = [
+            useArm64 ? '已使用 arm64-v8a 兼容安装。' : '',
+            bypass ? '已使用低目标 SDK 兼容参数。' : '',
+            output.trim()
+          ].filter(Boolean).join('\n');
+          this.send({ type: 'complete', output: result, id: '__install__' });
+        } else if (!bypass && output.includes('INSTALL_FAILED_DEPRECATED_SDK_VERSION')) {
           this.send({ type: 'chunk', text: '\n检测到目标 SDK 版本过低，正在使用兼容参数重试...\n' });
-          if (sequence === this.sequence) attempt(true);
-        } else if (code === 0) {
-          this.send({ type: 'complete', output: bypass ? `已使用兼容参数重试。\n${output.trim()}` : output.trim(), id: '__install__' });
+          if (sequence === this.sequence) attempt(useArm64, true);
+        } else if (!useArm64) {
+          this.send({ type: 'chunk', text: '\n普通安装失败，正在使用 arm64-v8a 兼容方式重试...\n' });
+          if (sequence === this.sequence) attempt(true, bypass);
         } else {
           this.send({ type: 'error', message: output.trim() || `安装失败，退出码 ${code}` });
         }

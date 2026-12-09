@@ -13,7 +13,7 @@
 | 最新应用发布 | [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) |
 | 该发布的源码 | 263374933de1d4d4ca89d67a5380cb938127920c |
 | 最近一次应用验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
-| 当前工作 | APK 目录、arm64-v8a 兼容安装、文件推送已在源码实现并通过模拟验证，待实机验证和打包 |
+| 当前工作 | APK 自动兼容重试、文件推送和选择目录记忆已在源码实现并通过模拟验证，待实机验证和打包 |
 
 上表的源码 hash 指最后一个应用 Release，文档提交会在它之后。当前仓库 HEAD 和每次 commit 的版本请运行 `node electron/scripts/history.js`，不要为保持上表而反复补写文档提交自身的 hash。
 
@@ -24,9 +24,9 @@
 - 指令每次点击整张卡片执行一次，保留编辑菜单；用户明确取消实时监控和卡片上的独立运行按钮。
 - 设备接入后自动尝试一次 `adb root` 并复查状态。现有实现容忍 root 重启导致的短暂掉线，连续 3 次未检测到设备后允许下次接入重新尝试；设备检测间隔为 5 秒。
 - 日志工作区分内核 `dmesg` 与 `logcat -d`，各自保存可编辑的绝对路径，再次写同一路径会覆盖旧文件。
-- 安装 APK 默认从 `E:\workplace\apk` 打开选择框。侧栏「APK 目录」可修改并保存，两种安装方式共用该目录。
-- 普通安装使用 `adb -s SERIAL install -r -g FILE`，「兼容安装 APK」使用 `adb -s SERIAL install --abi arm64-v8a -r FILE`。两种方式遇到 `INSTALL_FAILED_DEPRECATED_SDK_VERSION` 时均加 `--bypass-low-target-sdk-block` 重试一次。
-- 「推送文件」将单个本地文件传到当前设备的 `/sdcard/原文件名`，输出区显示结果并支持停止。
+- 「安装 APK」首次从 `E:\workplace\apk` 打开选择框，以后打开上次选 APK 的目录。
+- 普通安装使用 `adb -s SERIAL install -r -g FILE`，失败后自动尝试 `adb -s SERIAL install --abi arm64-v8a -r FILE`。遇到 `INSTALL_FAILED_DEPRECATED_SDK_VERSION` 时，先对当前方式添加 `--bypass-low-target-sdk-block` 重试一次。
+- 「推送文件」将单个本地文件传到当前设备的 `/sdcard/原文件名`，输出区显示结果并支持停止。文件选择框独立记住上次选推送文件的目录，首次使用系统默认目录。
 - MIPI CLK 计算器来自用户的 `104269__MIPI CLK计算表.xlsx`。所需 DPI 时钟显示 Hz，DPI 时钟源输入和 MIPI CLK 输出仍是 MHz；样例所需 DPI 时钟为 191,289,600 Hz。
 - 屏幕概览连接后读取一次，可手动重新读取；优先解析 `/proc/cmdline` 的 `lcd_name`、`lcd_id` 等，再尝试 bootconfig、属性及常见 sysfs 节点。字段保留来源；物理/覆盖分辨率分开，断开或切换设备后清空旧值。
 - DDI 需要实际来源；不能把 LCD ID、触控芯片型号或设备树的第一个候选 Panel 当成已识别的 DDI。
@@ -39,7 +39,7 @@
 - dist、node_modules 被 Git 忽略，代码页看不到安装包是正常的；安装包在 GitHub Releases。Release 允许版本迭代，用户期望本地 dist 只保留当前发行文件。
 - 历史本机旧包/测速目录的清理曾被自动审批拦下。打包不会自动清除旧版本；接手时实际检查，不宣称已经清理，也不把过去的审批结果当成永久权限规则。
 - productName 为 ADB Dashboard，appId 为 `dev.l7yee.adbdashboard`；保持应用身份稳定，以便覆盖升级。
-- 自定义命令、窗口设置、日志路径、APK 目录存放在 Electron userData，分别对应 commands.yaml、window.json、log-paths.json、apk-directory.json。不要把用户配置替换为内置默认文件。
+- 自定义命令、窗口设置、日志路径和两个文件选择框的最近目录存放在 Electron userData，分别对应 commands.yaml、window.json、log-paths.json、apk-directory.json、push-directory.json。不要把用户配置替换为内置默认文件。
 - GitHub 认证使用本机已有 Git 凭据；不要向用户索取私钥，也不要把 token、密钥或真实设备序列号写入交接文档。
 
 ## 代码入口与验证

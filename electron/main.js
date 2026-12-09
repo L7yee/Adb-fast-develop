@@ -13,6 +13,8 @@ let checking = null;
 let rootedSerial = null;
 let missedDeviceChecks = 0;
 const DEFAULT_APK_DIRECTORY = 'E:\\workplace\\apk';
+const APK_DIRECTORY_FILE = 'apk-directory.json';
+const PUSH_DIRECTORY_FILE = 'push-directory.json';
 const LOG_COMMANDS = {
   kernel: { id: '__kernel_log__', label: '内核日志', shell_command: 'dmesg' },
   logcat: { id: '__logcat_log__', label: 'Logcat 日志', shell_command: 'logcat -d' }
@@ -20,14 +22,19 @@ const LOG_COMMANDS = {
 
 function settingsPath() { return path.join(app.getPath('userData'), 'window.json'); }
 function logPathsFile() { return path.join(app.getPath('userData'), 'log-paths.json'); }
-function apkDirectoryFile() { return path.join(app.getPath('userData'), 'apk-directory.json'); }
 
-function apkDirectory() {
+function fileDialogDirectory(settingsFile, defaultPath) {
   try {
-    const directory = JSON.parse(fs.readFileSync(apkDirectoryFile(), 'utf8'));
-    if (typeof directory === 'string' && path.isAbsolute(directory)) return directory;
-  } catch { /* Use the default for missing or invalid settings. */ }
-  return DEFAULT_APK_DIRECTORY;
+    const directory = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), settingsFile), 'utf8'));
+    if (typeof directory === 'string' && path.isAbsolute(directory) && fs.statSync(directory).isDirectory()) return directory;
+  } catch { /* Use the default when the saved directory is unavailable. */ }
+  return defaultPath;
+}
+
+function rememberFileDialogDirectory(settingsFile, selectedFile) {
+  try {
+    fs.writeFileSync(path.join(app.getPath('userData'), settingsFile), JSON.stringify(path.dirname(selectedFile)), 'utf8');
+  } catch (error) { console.warn('无法保存上次选择的目录', error); }
 }
 
 function logPaths() {
@@ -159,34 +166,33 @@ ipcMain.handle('logs:capture', async (_event, kind, filePath) => {
   return true;
 });
 ipcMain.handle('adb:stop', () => { runner.stop(); return true; });
-ipcMain.handle('apk:directory:choose', async () => {
-  const choice = await dialog.showOpenDialog(window, {
-    title: '选择 APK 目录', defaultPath: apkDirectory(), properties: ['openDirectory']
-  });
-  if (choice.canceled) return null;
-  const [directory] = choice.filePaths;
-  fs.writeFileSync(apkDirectoryFile(), JSON.stringify(directory), 'utf8');
-  return directory;
-});
-ipcMain.handle('apk:install', async (_event, useArm64) => {
+ipcMain.handle('apk:install', async () => {
   const current = await refreshDevice();
   if (current.state !== 'connected') throw new Error(current.message || '设备未连接');
   const choice = await dialog.showOpenDialog(window, {
-    title: useArm64 === true ? '选择 APK（arm64-v8a 兼容安装）' : '选择 APK',
-    defaultPath: apkDirectory(),
+    title: '选择 APK',
+    defaultPath: fileDialogDirectory(APK_DIRECTORY_FILE, DEFAULT_APK_DIRECTORY),
     properties: ['openFile'],
     filters: [{ name: 'Android APK', extensions: ['apk'] }]
   });
   if (choice.canceled) return false;
-  runner.install(choice.filePaths[0], current.serial, useArm64 === true);
+  const [apkPath] = choice.filePaths;
+  rememberFileDialogDirectory(APK_DIRECTORY_FILE, apkPath);
+  runner.install(apkPath, current.serial);
   return true;
 });
 ipcMain.handle('adb:push', async () => {
   const current = await refreshDevice();
   if (current.state !== 'connected') throw new Error(current.message || '设备未连接');
-  const choice = await dialog.showOpenDialog(window, { title: '选择要推送到 /sdcard/ 的文件', properties: ['openFile'] });
+  const choice = await dialog.showOpenDialog(window, {
+    title: '选择要推送到 /sdcard/ 的文件',
+    defaultPath: fileDialogDirectory(PUSH_DIRECTORY_FILE),
+    properties: ['openFile']
+  });
   if (choice.canceled) return false;
-  runner.push(choice.filePaths[0], current.serial);
+  const [filePath] = choice.filePaths;
+  rememberFileDialogDirectory(PUSH_DIRECTORY_FILE, filePath);
+  runner.push(filePath, current.serial);
   return true;
 });
 ipcMain.handle('output:save', async (_event, content) => {

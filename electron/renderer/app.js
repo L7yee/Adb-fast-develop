@@ -43,7 +43,7 @@ function renderDevice() {
   $('device-dot').className = `status-dot ${connected ? 'connected' : device.state === 'disconnected' ? '' : 'error'}`;
   $('overview-device').textContent = connected ? device.serial : (names[device.state] || '检测中');
   $('overview-root').textContent = connected ? (device.root ? '已获得' : '未获得') : '—';
-  for (const id of ['install-apk', 'install-apk-arm64', 'push-file']) {
+  for (const id of ['install-apk', 'push-file']) {
     $(id).disabled = !connected;
     document.querySelector(`[data-rail-tool="${id}"]`).disabled = !connected;
   }
@@ -390,17 +390,9 @@ document.querySelectorAll('[data-close]').forEach((button) => button.addEventLis
 $('reorder').addEventListener('click', () => { reorder = !reorder; $('reorder').classList.toggle('active', reorder); $('reorder').textContent = reorder ? '完成排序' : '调整顺序'; renderCards(); });
 $('refresh-device').addEventListener('click', async () => { updateDevice(await api.checkDevice()); toast(device.state === 'connected' ? '设备已连接' : device.message); });
 $('refresh-display').addEventListener('click', refreshDisplayInfo);
-for (const id of ['install-apk', 'install-apk-arm64']) {
-  $(id).addEventListener('click', async () => {
-    try { await api.installApk(id === 'install-apk-arm64'); }
-    catch (error) { toast(error.message); }
-  });
-}
-$('choose-apk-directory').addEventListener('click', async () => {
-  try {
-    const directory = await api.chooseApkDirectory();
-    if (directory) toast(`APK 目录已保存：${directory}`);
-  } catch (error) { toast(error.message); }
+$('install-apk').addEventListener('click', async () => {
+  try { await api.installApk(); }
+  catch (error) { toast(error.message); }
 });
 $('push-file').addEventListener('click', async () => { try { await api.pushFile(); } catch (error) { toast(error.message); } });
 document.querySelectorAll('.choose-log-path').forEach((button) => button.addEventListener('click', async () => {

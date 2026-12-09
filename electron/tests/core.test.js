@@ -59,45 +59,59 @@ test('targets the selected device with adb root', async () => {
   assert.deepEqual(received, { args: ['-s', 'ABC', 'root'], timeout: 10000 });
 });
 
-for (const [mode, useArm64, installArgs] of [
-  ['standard', false, ['-r', '-g']],
-  ['arm64-v8a', true, ['--abi', 'arm64-v8a', '-r']]
-]) {
-  test(`retries a deprecated SDK install once and keeps ${mode} arguments`, async () => {
+const installStandard = ['-r', '-g'];
+const installArm64 = ['--abi', 'arm64-v8a', '-r'];
+const bypassSdk = '--bypass-low-target-sdk-block';
+const deprecatedSdk = 'Failure [INSTALL_FAILED_DEPRECATED_SDK_VERSION: found 20]';
+const noMatchingAbi = 'Failure [INSTALL_FAILED_NO_MATCHING_ABIS]';
+const installCases = [
+  { name: 'finishes a successful standard install in one attempt', attempts: [[installStandard]], result: /^Success$/ },
+  { name: 'automatically falls back to arm64-v8a after standard install fails',
+    attempts: [[installStandard, noMatchingAbi], [installArm64]], result: /arm64-v8a.*Success/s },
+  { name: 'keeps the low-target SDK retry for ordinary installs',
+    attempts: [[installStandard, deprecatedSdk], [[bypassSdk, ...installStandard]]], result: /低目标 SDK.*Success/s },
+  { name: 'tries arm64-v8a if the standard low-target SDK retry fails',
+    attempts: [[installStandard, deprecatedSdk], [[bypassSdk, ...installStandard], noMatchingAbi], [[bypassSdk, ...installArm64]]],
+    result: /arm64-v8a.*低目标 SDK.*Success/s },
+  { name: 'retries arm64-v8a with the low-target SDK flag when needed',
+    attempts: [[installStandard, noMatchingAbi], [installArm64, deprecatedSdk], [[bypassSdk, ...installArm64]]],
+    result: /arm64-v8a.*低目标 SDK.*Success/s },
+  { name: 'reports the error when the arm64-v8a fallback fails',
+    attempts: [[installStandard, noMatchingAbi], [installArm64, 'Failure [INSTALL_FAILED_INVALID_APK]']],
+    error: 'Failure [INSTALL_FAILED_INVALID_APK]' }
+];
+
+for (const { name, attempts, result, error } of installCases) {
+  test(name, async () => {
     const apkPath = 'C:\\apps\\old target.apk';
     const calls = [];
-    const events = [];
-    const responses = [
-      { code: 1, stderr: 'Failure [INSTALL_FAILED_DEPRECATED_SDK_VERSION: found 20]' },
-      { code: 0, stdout: 'Success' }
-    ];
     const terminal = new Promise((resolve) => {
       const runner = new AdbRunner((event) => {
-        events.push(event);
         if (event.type === 'complete' || event.type === 'error') resolve(event);
       }, (file, args) => {
-        calls.push({ file, args });
+        assert.equal(file, 'adb');
+        const [, failure] = attempts[calls.length];
+        calls.push(args);
         const child = new EventEmitter();
         child.stdout = new EventEmitter();
         child.stderr = new EventEmitter();
-        child.kill = () => {};
-        const response = responses.shift();
         setImmediate(() => {
-          if (response.stdout) child.stdout.emit('data', Buffer.from(response.stdout));
-          if (response.stderr) child.stderr.emit('data', Buffer.from(response.stderr));
-          child.emit('close', response.code);
+          if (failure) child.stderr.emit('data', failure);
+          else child.stdout.emit('data', 'Success');
+          child.emit('close', failure ? 1 : 0);
         });
         return child;
       });
-      runner.install(apkPath, 'DEVICE', useArm64);
+      runner.install(apkPath, 'DEVICE');
     });
-    const result = await terminal;
-    assert.equal(result.type, 'complete');
-    assert.match(result.output, /兼容参数重试.*Success/s);
-    assert.equal(calls.length, 2);
-    assert.deepEqual(calls[0].args, ['-s', 'DEVICE', 'install', ...installArgs, apkPath]);
-    assert.deepEqual(calls[1].args, ['-s', 'DEVICE', 'install', '--bypass-low-target-sdk-block', ...installArgs, apkPath]);
-    assert.ok(events.some((event) => event.type === 'chunk' && event.text.includes('兼容参数重试')));
+    const event = await terminal;
+    assert.deepEqual(calls, attempts.map(([args]) => ['-s', 'DEVICE', 'install', ...args, apkPath]));
+    if (error) {
+      assert.deepEqual(event, { type: 'error', message: error });
+    } else {
+      assert.equal(event.type, 'complete');
+      assert.match(event.output, result);
+    }
   });
 }
 
