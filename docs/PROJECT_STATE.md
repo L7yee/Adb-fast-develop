@@ -13,8 +13,8 @@
 | 最新应用发布 | [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) |
 | 该发布的源码 | 263374933de1d4d4ca89d67a5380cb938127920c |
 | 上次发布验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
-| 当前工作 | 深色界面已改为单列指令和大幅输出区。15 项单元测试及模拟 ADB 的 Electron 界面检查通过。新版界面尚未打包。 |
-| 上次本地打包 | APK 自动兼容重试、文件推送和选择目录记忆已通过模拟验证，并以 `7635bba` 生成 Windows x64 本地包。实机验证待完成。 |
+| 当前工作 | 深色界面已改为单列指令和大幅输出区。15 项单元测试及模拟 ADB 的 Electron 界面检查通过。新版界面已在本机安装。 |
+| 上次本地打包 | 2026-12-14 以 `1f081fb` 生成 Windows x64 安装包、ZIP 及 `electron/dist/win-unpacked/`，安装后已核对程序与用户配置。APK 自动重试和文件推送仍待实机验证。 |
 
 上表的源码 hash 指最后一个应用 Release，文档提交会在它之后。当前仓库 HEAD 和每次 commit 的版本请运行 `node electron/scripts/history.js`，不要为保持上表而反复补写文档提交自身的 hash。
 
