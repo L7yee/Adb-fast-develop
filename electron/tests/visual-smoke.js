@@ -64,27 +64,26 @@ app.on('browser-window-created', (_event, win) => {
       })()`);
       if (display.reads !== 1 || !display.cleared || display.source !== '/proc/cmdline · lcd_name' || JSON.stringify(display.values) !== JSON.stringify(['1600 × 2400', 'lcd_jt122wqh009_mipi_wqxga2400', 'ID122015', '未识别'])) throw new Error(`Display overview failed: ${JSON.stringify(display)}`);
       const identity = await win.webContents.executeJavaScript(`(() => {
-        const ids = ['overview-device', 'device-subtitle'];
-        const before = ids.map(id => document.getElementById(id).textContent);
-        document.getElementById('overview-device').textContent = '已连接';
-        document.getElementById('device-subtitle').textContent = '设备已连接';
-        document.querySelector('.command-section').scrollTop = 0;
+        const before = document.getElementById('overview-device').textContent;
+        document.getElementById('overview-device').textContent = 'Android';
+        document.getElementById('command-grid').scrollTop = 0;
         return before;
       })()`);
       await win.webContents.executeJavaScript(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
       const shot = await win.capturePage();
       fs.writeFileSync(path.join(__dirname, '..', 'preview.png'), shot.toPNG());
       await win.webContents.executeJavaScript(`(() => {
-        document.getElementById('overview-device').textContent = ${JSON.stringify(identity[0])};
-        document.getElementById('device-subtitle').textContent = ${JSON.stringify(identity[1])};
+        document.getElementById('overview-device').textContent = ${JSON.stringify(identity)};
       })()`);
       const sidebar = await win.webContents.executeJavaScript(`(() => {
         document.getElementById('sidebar-toggle').click();
         const collapsed = document.querySelector('.sidebar').classList.contains('collapsed');
-        document.querySelector('[data-rail-workspace="logs"]').click();
-        const railChanged = document.getElementById('breadcrumb-current').textContent === '日志';
-        document.querySelector('[data-rail-workspace="commands"]').click();
-        document.querySelector('.sidebar-search').click();
+        document.querySelector('[data-workspace="logs"]').click();
+        const workspaceChanged = document.getElementById('breadcrumb-current').textContent === '日志';
+        document.querySelector('[data-workspace="commands"]').click();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true }));
+        const searchFocused = document.activeElement === document.getElementById('search');
+        document.getElementById('sidebar-toggle').click();
         const expanded = !document.querySelector('.sidebar').classList.contains('collapsed');
         const search = document.getElementById('search');
         search.value = 'MTK';
@@ -92,16 +91,22 @@ app.on('browser-window-created', (_event, win) => {
         const filtered = document.querySelectorAll('.command-card').length;
         search.value = '';
         search.dispatchEvent(new Event('input'));
-        return { collapsed, railChanged, expanded, filtered };
+        return { collapsed, workspaceChanged, expanded, filtered, searchFocused };
       })()`);
-      if (!sidebar.collapsed || !sidebar.railChanged || !sidebar.expanded || sidebar.filtered < 1 || sidebar.filtered >= info.cards) throw new Error(`Sidebar interaction failed: ${JSON.stringify(sidebar)}`);
+      if (!sidebar.collapsed || !sidebar.workspaceChanged || !sidebar.searchFocused || !sidebar.expanded || sidebar.filtered < 1 || sidebar.filtered >= info.cards) throw new Error(`Sidebar interaction failed: ${JSON.stringify(sidebar)}`);
       win.setContentSize(1000, 700);
       const compact = await win.webContents.executeJavaScript(`(() => {
-        const command = document.querySelector('.command-section').getBoundingClientRect();
+        const section = document.querySelector('.command-section');
+        const command = section.getBoundingClientRect();
         const result = document.querySelector('.output-section').getBoundingClientRect();
-        return { commandHeight: command.height, resultTop: result.top, resultBottom: result.bottom, height: innerHeight };
+        const list = document.getElementById('command-grid');
+        const rows = document.querySelectorAll('.command-card');
+        const singleColumn = rows[1].getBoundingClientRect().top >= rows[0].getBoundingClientRect().bottom;
+        return { singleColumn, outputWider: result.width > command.width,
+          commandHeight: command.height, resultTop: result.top, resultBottom: result.bottom, height: innerHeight,
+          overflow: list.scrollWidth > list.clientWidth || section.scrollWidth > section.clientWidth || document.body.scrollWidth > innerWidth };
       })()`);
-      if (compact.commandHeight < 200 || compact.resultTop >= compact.height || compact.resultBottom > compact.height) throw new Error(`Compact layout failed: ${JSON.stringify(compact)}`);
+      if (!compact.singleColumn || !compact.outputWider || compact.overflow || compact.commandHeight < 200 || compact.resultTop >= compact.height || compact.resultBottom > compact.height) throw new Error(`Compact layout failed: ${JSON.stringify(compact)}`);
       win.setContentSize(1280, 800);
       const interactions = await win.webContents.executeJavaScript(`(async () => {
         document.getElementById('add-command').click();
@@ -153,7 +158,7 @@ app.on('browser-window-created', (_event, win) => {
       await win.webContents.executeJavaScript(`(() => {
         document.getElementById('kernel-path').value = ${JSON.stringify('C:\\Logs\\kernel.log')};
         document.getElementById('logcat-path').value = ${JSON.stringify('C:\\Logs\\logcat.log')};
-        document.getElementById('device-subtitle').textContent = '设备已连接';
+        document.getElementById('overview-device').textContent = 'Android';
         document.getElementById('toast').classList.remove('show');
       })()`);
       await new Promise((resolve) => setTimeout(resolve, 300));

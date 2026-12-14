@@ -1,6 +1,12 @@
 const $ = (id) => document.getElementById(id);
 const api = window.dashboard;
 const categoryNames = { read: '读取信息', action: '快捷操作' };
+const commandIcons = {
+  mtk_engineer_mode: 'chip', mtk_debuglogger: 'bug', unisoc_engineer_mode: 'tools', unisoc_factory: 'box',
+  get_events: 'clock', serial_port_info: 'port', memory_info_1: 'memory', interrupt_info: 'bolt',
+  gpio_status: 'chip', brightness_1: 'sun', audio_pcm: 'audio', tinymix: 'sliders',
+  audio_register: 'audio', pkill_audioserver: 'audio', touch: 'touch', tp: 'touch'
+};
 let commands = [];
 let device = { state: 'disconnected' };
 let workspace = 'commands';
@@ -33,20 +39,35 @@ function setOutputState(label, kind = '') {
   $('output-state').textContent = label;
   $('output-state').className = `output-pill ${kind}`;
   $('stop').disabled = !running;
+  const empty = !running && !output;
+  $('output-empty').hidden = !empty;
+  $('output-text').hidden = empty;
+  document.querySelector('.output-command').hidden = empty;
+  $('copy').disabled = $('save').disabled = !output;
 }
 
 function renderDevice() {
   const connected = device.state === 'connected';
   const names = { connected: '已连接', disconnected: '未连接', unauthorized: '等待授权', multiple: '多台设备', missing: '未找到 ADB', error: '连接异常' };
   $('device-title').textContent = names[device.state] || '检测中';
-  $('device-subtitle').textContent = device.message || '正在检测…';
+  $('device-subtitle').textContent = connected ? (device.root ? '已获得 Root 权限' : '未获得 Root 权限') : device.message || '正在检测…';
+  $('overview-device').title = device.serial || '';
+  document.querySelector('.connection').title = [$('device-title').textContent, $('device-subtitle').textContent].join(' · ');
+  document.querySelector('.device-summary').hidden = !connected;
+  document.querySelector('.connect-help').hidden = connected;
+  document.querySelector('.display-heading').hidden = !connected;
+  document.querySelector('.display-fields').hidden = !connected;
+  $('connection-heading').textContent = device.state === 'disconnected' ? '等待连接设备' : $('device-title').textContent;
+  $('connection-help').textContent = device.message || '正在检测设备…';
+  $('output-hint').textContent = connected
+    ? (workspace === 'commands' ? '选择一条指令，在这里查看结果' : '抓取日志后，在这里查看结果')
+    : '连接设备后即可查看执行结果';
   $('device-dot').className = `status-dot ${connected ? 'connected' : device.state === 'disconnected' ? '' : 'error'}`;
   $('overview-device').textContent = connected ? device.serial : (names[device.state] || '检测中');
-  $('overview-root').textContent = connected ? (device.root ? '已获得' : '未获得') : '—';
   for (const id of ['install-apk', 'push-file']) {
     $(id).disabled = !connected;
-    document.querySelector(`[data-rail-tool="${id}"]`).disabled = !connected;
   }
+  for (const button of document.querySelectorAll('.capture-log')) button.disabled = !connected;
   renderDisplayInfo();
   renderCards();
 }
@@ -63,9 +84,10 @@ function renderDisplayInfo() {
   $('display-resolution-detail').hidden = !override;
   $('display-resolution-detail').textContent = override ? `覆盖分辨率 ${override.value}` : '';
   $('refresh-display').disabled = !connected || displayLoading;
-  $('refresh-display').textContent = displayLoading ? '读取中…' : '读取信息';
-  $('display-status').textContent = !connected ? '连接设备后读取屏幕信息' : displayLoading ? '正在读取屏幕信息…'
-    : displayError || (displayInfo ? `读取于 ${new Date(displayInfo.readAt).toLocaleTimeString('zh-CN')} · 悬停字段可查看来源` : '点击读取屏幕信息');
+  $('refresh-display').querySelector('span').textContent = displayLoading ? '读取中…' : '重新读取';
+  $('display-status').textContent = displayError;
+  $('display-status').hidden = !displayError;
+  $('display-heading').title = displayInfo ? `读取于 ${new Date(displayInfo.readAt).toLocaleTimeString('zh-CN')}，悬停字段可查看来源` : '';
 }
 
 async function refreshDisplayInfo() {
@@ -87,6 +109,7 @@ async function refreshDisplayInfo() {
 }
 
 function updateDevice(next) {
+  if (next.state === device.state && next.serial === device.serial && next.root === device.root && next.message === device.message) return;
   const newConnection = next.state === 'connected' && (device.state !== 'connected' || device.serial !== next.serial);
   if (next.state !== 'connected' || device.serial !== next.serial) {
     displayRequest++;
@@ -101,35 +124,47 @@ function updateDevice(next) {
 
 function renderCards() {
   const query = $('search').value.trim().toLowerCase();
-  const visible = commands.filter((item) => !query || `${item.label} ${item.shell_command}`.toLowerCase().includes(query));
   const grid = $('command-grid');
+  const focused = document.activeElement;
+  const focusedId = focused.closest('.command-card')?.dataset.id;
+  const editing = focused.classList.contains('card-menu');
   grid.replaceChildren();
-  for (const item of visible) {
+  for (const [index, item] of commands.entries()) {
+    if (query && !`${item.label} ${item.shell_command}`.toLowerCase().includes(query)) continue;
     const card = document.createElement('article');
-    card.className = `command-card ${activeId === item.id && running ? 'running' : ''}`;
+    card.className = 'command-card';
+    card.classList.toggle('selected', activeId === item.id);
+    card.classList.toggle('running', activeId === item.id && running);
     card.draggable = reorder;
     card.dataset.id = item.id;
-    const icon = { read: '◫', action: '↗' }[item.category];
-    card.innerHTML = `<div class="card-top"><span class="card-icon ${item.category}">${icon}</span><button class="card-menu" title="编辑指令" aria-label="编辑指令">···</button></div><div class="card-main"><h3></h3><code></code></div><div class="card-footer"><div class="card-tags"></div></div>`;
+    const icon = Object.hasOwn(commandIcons, item.id) ? commandIcons[item.id] : (item.category === 'action' ? 'bolt' : 'terminal');
+    card.innerHTML = `
+      <span class="card-icon"><svg aria-hidden="true"><use></use></svg></span>
+      <div class="command-title"><h3></h3></div>
+      <button class="icon-button card-menu" title="编辑指令">···</button>`;
+    card.querySelector('use').setAttribute('href', '#i-' + icon);
+    card.querySelector('.card-icon').classList.add(item.category);
+    card.querySelector('.card-menu').setAttribute('aria-label', '编辑指令 ' + item.label);
     card.querySelector('h3').textContent = item.label;
-    card.querySelector('code').textContent = item.shell_command;
     card.querySelector('.card-menu').addEventListener('click', (event) => { event.stopPropagation(); openCommandDialog(item); });
-    const tags = card.querySelector('.card-tags');
-    const type = document.createElement('span');
-    type.className = 'tag';
-    type.textContent = categoryNames[item.category];
-    tags.append(type);
+    card.querySelector('.card-icon').title = categoryNames[item.category];
     if (item.requires_root) {
       const root = document.createElement('span');
-      root.className = 'tag root';
-      root.textContent = 'ROOT';
-      tags.append(' ', root);
+      root.className = 'root-tag';
+      root.textContent = 'Root';
+      card.querySelector('.command-title').append(root);
+    }
+    if (index < 10) {
+      const key = document.createElement('kbd');
+      key.textContent = 'Ctrl ' + ((index + 1) % 10);
+      card.querySelector('.card-menu').before(key);
     }
     const clickable = device.state === 'connected' && !reorder;
     card.classList.toggle('clickable', clickable);
     card.tabIndex = clickable ? 0 : -1;
     card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', `执行指令：${item.label}`);
+    card.setAttribute('aria-label', `执行指令：${item.label}，${categoryNames[item.category]}${item.requires_root ? '，需要 Root 权限' : ''}`);
+    card.title = `${item.label}\n${item.shell_command}`;
     card.setAttribute('aria-disabled', String(!clickable));
     card.addEventListener('click', () => { if (clickable) runCommand(item); });
     card.addEventListener('keydown', (event) => {
@@ -153,10 +188,10 @@ function renderCards() {
       catch (error) { toast(error.message); }
     });
     grid.append(card);
+    if (item.id === focusedId) (editing ? card.querySelector('.card-menu') : card).focus({ preventScroll: true });
   }
-  $('visible-count').textContent = visible.length;
-  $('empty-state').hidden = visible.length !== 0;
-  $('count-all').textContent = commands.length;
+  $('visible-count').textContent = grid.childElementCount;
+  $('empty-state').hidden = grid.childElementCount !== 0;
 }
 
 async function runCommand(item) {
@@ -239,7 +274,11 @@ function onAdbEvent(event) {
     renderCards();
     return;
   }
-  if (event.type === 'chunk') { setOutput(event.text, true); return; }
+  if (event.type === 'chunk') {
+    setOutput(event.text, true);
+    $('copy').disabled = $('save').disabled = !output;
+    return;
+  }
   if (event.type === 'error') {
     running = false;
     setOutput(`${output ? output + '\n' : ''}错误：${event.message}`);
@@ -258,7 +297,7 @@ function onAdbEvent(event) {
       $('saved-path').textContent = `已保存至 ${event.savedPath}`;
       $('saved-path').hidden = false;
     }
-    setOutputState('已完成');
+    setOutputState('已完成', 'complete');
     renderCards();
   }
 }
@@ -353,28 +392,20 @@ async function refreshCommands() { commands = await api.listCommands(); renderCa
 document.querySelectorAll('#workspace-nav .nav-item').forEach((button) => button.addEventListener('click', () => {
   workspace = button.dataset.workspace;
   document.querySelectorAll('#workspace-nav .nav-item').forEach((item) => item.classList.toggle('active', item === button));
-  document.querySelectorAll('[data-rail-workspace]').forEach((item) => item.classList.toggle('active', item.dataset.railWorkspace === workspace));
+  document.querySelector('#workspace-nav [aria-current]')?.removeAttribute('aria-current');
+  button.setAttribute('aria-current', 'page');
   $('breadcrumb-current').textContent = workspace === 'logs' ? '日志' : '指令';
   document.querySelector('.command-section').hidden = workspace !== 'commands';
   $('log-section').hidden = workspace !== 'logs';
   $('command-actions').hidden = workspace !== 'commands';
   $('compare-control').hidden = workspace !== 'commands';
-}));
-document.querySelectorAll('[data-rail-workspace]').forEach((button) => button.addEventListener('click', () => {
-  document.querySelector(`#workspace-nav [data-workspace="${button.dataset.railWorkspace}"]`).click();
-}));
-document.querySelectorAll('[data-rail-tool]').forEach((button) => button.addEventListener('click', () => {
-  $(button.dataset.railTool).click();
+  renderDevice();
 }));
 $('sidebar-toggle').addEventListener('click', () => {
   const collapsed = document.querySelector('.sidebar').classList.toggle('collapsed');
   $('sidebar-toggle').setAttribute('aria-expanded', String(!collapsed));
   $('sidebar-toggle').setAttribute('aria-label', collapsed ? '展开侧栏' : '折叠侧栏');
   $('sidebar-toggle').title = collapsed ? '展开侧栏' : '折叠侧栏';
-});
-document.querySelector('.sidebar-search').addEventListener('click', () => {
-  if (document.querySelector('.sidebar').classList.contains('collapsed')) $('sidebar-toggle').click();
-  $('search').focus();
 });
 $('search').addEventListener('input', renderCards);
 $('add-command').addEventListener('click', () => openCommandDialog());
@@ -387,7 +418,13 @@ $('delete-command').addEventListener('click', async () => {
   catch (error) { $('form-error').textContent = error.message; $('form-error').hidden = false; }
 });
 document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => $(button.dataset.close).close()));
-$('reorder').addEventListener('click', () => { reorder = !reorder; $('reorder').classList.toggle('active', reorder); $('reorder').textContent = reorder ? '完成排序' : '调整顺序'; renderCards(); });
+$('reorder').addEventListener('click', () => {
+  reorder = !reorder;
+  $('reorder').classList.toggle('active', reorder);
+  $('reorder').setAttribute('aria-pressed', String(reorder));
+  $('reorder').querySelector('span').textContent = reorder ? '完成排序' : '调整顺序';
+  renderCards();
+});
 $('refresh-device').addEventListener('click', async () => { updateDevice(await api.checkDevice()); toast(device.state === 'connected' ? '设备已连接' : device.message); });
 $('refresh-display').addEventListener('click', refreshDisplayInfo);
 $('install-apk').addEventListener('click', async () => {
@@ -418,22 +455,38 @@ $('mipi-clock-form').addEventListener('input', () => {
   $('clock-error').hidden = true;
 });
 $('stop').addEventListener('click', async () => { await api.stop(); running = false; setOutputState('已停止'); renderCards(); });
-$('clear').addEventListener('click', async () => { await api.stop(); running = false; setOutput(''); $('saved-path').hidden = true; setOutputState('就绪'); });
+$('clear').addEventListener('click', async () => {
+  await api.stop();
+  running = false;
+  activeId = null;
+  setOutput('');
+  $('saved-path').hidden = $('compare-note').hidden = true;
+  setOutputState('就绪');
+  renderCards();
+});
 $('copy').addEventListener('click', async () => { await navigator.clipboard.writeText(output); toast('已复制输出'); });
 $('save').addEventListener('click', async () => { if (await api.saveOutput(output)) toast('输出已保存'); });
 $('compare-toggle').addEventListener('change', () => { previous.clear(); $('compare-note').hidden = true; });
 document.addEventListener('keydown', (event) => {
+  if (document.querySelector('dialog[open]')) return;
   const modifier = event.ctrlKey || event.metaKey;
   const editing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+  if (modifier && event.key.toLowerCase() === 'f' && workspace === 'commands') {
+    event.preventDefault();
+    $('search').select();
+    $('search').focus();
+  }
   if (modifier && event.key.toLowerCase() === 'r') { event.preventDefault(); $('refresh-device').click(); }
   if (modifier && event.key.toLowerCase() === 's' && !editing) { event.preventDefault(); $('save').click(); }
   if (modifier && event.key.toLowerCase() === 'c' && !editing && !window.getSelection().toString()) { event.preventDefault(); $('copy').click(); }
-  if (event.key === 'Escape' && !document.querySelector('dialog[open]')) { $('stop').click(); }
+  if (event.key === 'Escape' && running && !editing) { $('stop').click(); }
   if (modifier && /^[0-9]$/.test(event.key) && !editing) {
     const index = event.key === '0' ? 9 : Number(event.key) - 1;
-    if (commands[index]) { event.preventDefault(); runCommand(commands[index]); }
+    if (commands[index] && device.state === 'connected' && !reorder) { event.preventDefault(); runCommand(commands[index]); }
   }
 });
+renderDevice();
+setOutputState('就绪');
 api.onAdbEvent(onAdbEvent);
 api.onDeviceChanged(updateDevice);
 refreshCommands().catch((error) => toast(error.message));

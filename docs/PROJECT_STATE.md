@@ -1,6 +1,6 @@
 # 项目接手说明
 
-最后人工整理：2026-10-30。此文件记录当前状态和长期决策；完整修改历史见 [CHANGELOG.md](../CHANGELOG.md)。接手时先核对实际 Git 状态，不把这里的日期当成文件永远有效的保证。
+最后更新于 2026-12-14。此文件记录当前状态和长期决策；完整修改历史见 [CHANGELOG.md](../CHANGELOG.md)。接手时先核对实际 Git 状态，不把这里的日期当成文件永远有效的保证。
 
 ## 当前基线
 
@@ -12,16 +12,17 @@
 | 应用版本 | 2.2.0，见 electron/package.json 和 package-lock.json 根版本 |
 | 最新应用发布 | [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) |
 | 该发布的源码 | 263374933de1d4d4ca89d67a5380cb938127920c |
-| 最近一次应用验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
-| 当前工作 | APK 自动兼容重试、文件推送和选择目录记忆已通过模拟验证，并以 `7635bba` 生成 Windows x64 本地包。实机验证待完成。 |
+| 上次发布验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
+| 当前工作 | 深色界面已改为单列指令和大幅输出区。15 项单元测试及模拟 ADB 的 Electron 界面检查通过。新版界面尚未打包。 |
+| 上次本地打包 | APK 自动兼容重试、文件推送和选择目录记忆已通过模拟验证，并以 `7635bba` 生成 Windows x64 本地包。实机验证待完成。 |
 
 上表的源码 hash 指最后一个应用 Release，文档提交会在它之后。当前仓库 HEAD 和每次 commit 的版本请运行 `node electron/scripts/history.js`，不要为保持上表而反复补写文档提交自身的 hash。
 
 ## 已确定的产品行为
 
 - 当前应用只使用 Electron，Python/PyQt 仅保留在 `legacy-python/`，不为 Electron 引入 Python 依赖。
-- 深色双栏导航参考页面：https://chain-evade-33063161.figma.site/ 。命令、日志、工具弹窗均已接入，不要恢复早期浅色界面。
-- 指令每次点击整张卡片执行一次，保留编辑菜单；用户明确取消实时监控和卡片上的独立运行按钮。
+- 使用深色可折叠单侧栏。顶部可搜索、管理和新建指令，Ctrl+F 聚焦搜索。屏幕概览在指令列表上方，右侧执行结果占主工作区大部分宽度，指令和输出分别滚动。
+- 每条指令占一行，悬停可查看完整命令，点击整行执行一次。保留编辑菜单，不添加实时监控或独立运行按钮。
 - 设备接入后自动尝试一次 `adb root` 并复查状态。现有实现容忍 root 重启导致的短暂掉线，连续 3 次未检测到设备后允许下次接入重新尝试；设备检测间隔为 5 秒。
 - 日志工作区分内核 `dmesg` 与 `logcat -d`，各自保存可编辑的绝对路径，再次写同一路径会覆盖旧文件。
 - 「安装 APK」首次从 `E:\workplace\apk` 打开选择框，以后打开上次选 APK 的目录。
@@ -51,7 +52,7 @@
 | electron/display-info.js | 屏幕信息采集、来源优先级、解析 |
 | electron/config.js | YAML 命令迁移、校验与用户数据持久化 |
 | electron/preload.js | 隔离的渲染进程 API |
-| electron/renderer/app.js、index.html、dark.css | 界面行为、内容和当前深色样式 |
+| electron/renderer/app.js、index.html、styles.css、dark.css、manager.css | 界面行为、内容和当前深色样式 |
 | electron/renderer/mipi-clock.js | MIPI 计算公式 |
 | electron/tests/ | 单元测试和 visual-smoke.js 界面检查 |
 
