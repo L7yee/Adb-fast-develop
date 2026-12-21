@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { CommandStore, normalizeCommand } = require('../config');
-const { AdbRunner, rootDevice, parseDevices, shellArgs } = require('../adb');
+const { LOG_SOURCES, AdbRunner, rootDevice, parseDevices, shellArgs } = require('../adb');
 const { calculateMipiClock } = require('../renderer/mipi-clock');
 
 test('imports valid commands from the existing YAML and persists edits', () => {
@@ -157,4 +157,33 @@ test('matches the MIPI CLK workbook sample and divider rounding', () => {
   assert.equal(calculateMipiClock(simple).divider, 1);
   assert.equal(calculateMipiClock({ ...simple, sourceMHz: 1.5 }).divider, 2);
   assert.throws(() => calculateMipiClock({ ...simple, sourceMHz: 0.4 }), /时钟源过低/);
+});
+
+test('pulls log directories with argument arrays and reports results', () => {
+  assert.deepEqual(LOG_SOURCES, ['/data/debuglogger', '/storage/emulated/0/debuglogger', '/data/ylog', '/storage/emulated/0/ylog']);
+  const directory = path.join(os.tmpdir(), '日志 & files');
+  for (const source of LOG_SOURCES) {
+    const events = [];
+    let child;
+    const runner = new AdbRunner((event) => events.push(event), (file, args, options) => {
+      child = new EventEmitter();
+      child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+      child.kill = () => { child.killed = true; };
+      assert.equal(file, 'adb');
+      assert.deepEqual(args, ['-s', 'DEVICE', 'pull', source, directory]);
+      assert.equal(options.shell, false);
+      return child;
+    });
+    runner.pullLog(source, directory, 'DEVICE');
+    assert.equal(events.at(-1).id, '__pull_log__');
+    assert.match(events.at(-1).commandLine, /adb pull/);
+    child.stdout.emit('data', 'pulled'); child.emit('close', 0);
+    assert.equal(events.at(-1).savedPath, path.join(directory, path.posix.basename(source)));
+    runner.pullLog(source, directory, 'DEVICE');
+    child.stderr.emit('data', 'Permission denied'); child.emit('close', 1);
+    assert.deepEqual(events.at(-1), { type: 'error', message: 'Permission denied' });
+    runner.pullLog(source, directory, 'DEVICE');
+    runner.stop(); child.emit('close', 1);
+    assert.equal(events.at(-1).type, 'stopped');
+  }
 });

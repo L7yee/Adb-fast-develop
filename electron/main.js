@@ -2,7 +2,7 @@ const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { CommandStore } = require('./config');
-const { AdbRunner, checkDevice, rootDevice } = require('./adb');
+const { AdbRunner, checkDevice, rootDevice, LOG_SOURCES } = require('./adb');
 const { readDisplayInfo } = require('./display-info');
 
 let window;
@@ -15,6 +15,7 @@ let missedDeviceChecks = 0;
 const DEFAULT_APK_DIRECTORY = 'E:\\workplace\\apk';
 const APK_DIRECTORY_FILE = 'apk-directory.json';
 const PUSH_DIRECTORY_FILE = 'push-directory.json';
+const LOG_DIRECTORY_FILE = 'log-directory.json';
 const LOG_COMMANDS = {
   kernel: { id: '__kernel_log__', label: '内核日志', shell_command: 'dmesg' },
   logcat: { id: '__logcat_log__', label: 'Logcat 日志', shell_command: 'logcat -d' }
@@ -31,9 +32,9 @@ function fileDialogDirectory(settingsFile, defaultPath) {
   return defaultPath;
 }
 
-function rememberFileDialogDirectory(settingsFile, selectedFile) {
+function rememberFileDialogDirectory(settingsFile, directory) {
   try {
-    fs.writeFileSync(path.join(app.getPath('userData'), settingsFile), JSON.stringify(path.dirname(selectedFile)), 'utf8');
+    fs.writeFileSync(path.join(app.getPath('userData'), settingsFile), JSON.stringify(directory), 'utf8');
   } catch (error) { console.warn('无法保存上次选择的目录', error); }
 }
 
@@ -165,6 +166,21 @@ ipcMain.handle('logs:capture', async (_event, kind, filePath) => {
   runner.run({ ...LOG_COMMANDS[kind], requires_root: kind === 'kernel' && current.root }, current.serial, destination);
   return true;
 });
+ipcMain.handle('logs:pull', async (_event, source) => {
+  if (!LOG_SOURCES.includes(source)) throw new Error('日志目录无效');
+  const current = await refreshDevice();
+  if (current.state !== 'connected') throw new Error(current.message || '设备未连接');
+  const choice = await dialog.showOpenDialog(window, {
+    title: '选择日志保存目录',
+    defaultPath: fileDialogDirectory(LOG_DIRECTORY_FILE),
+    properties: ['openDirectory']
+  });
+  if (choice.canceled) return false;
+  const [directory] = choice.filePaths;
+  rememberFileDialogDirectory(LOG_DIRECTORY_FILE, directory);
+  runner.pullLog(source, directory, current.serial);
+  return true;
+});
 ipcMain.handle('adb:stop', () => { runner.stop(); return true; });
 ipcMain.handle('apk:install', async () => {
   const current = await refreshDevice();
@@ -177,7 +193,7 @@ ipcMain.handle('apk:install', async () => {
   });
   if (choice.canceled) return false;
   const [apkPath] = choice.filePaths;
-  rememberFileDialogDirectory(APK_DIRECTORY_FILE, apkPath);
+  rememberFileDialogDirectory(APK_DIRECTORY_FILE, path.dirname(apkPath));
   runner.install(apkPath, current.serial);
   return true;
 });
@@ -191,7 +207,7 @@ ipcMain.handle('adb:push', async () => {
   });
   if (choice.canceled) return false;
   const [filePath] = choice.filePaths;
-  rememberFileDialogDirectory(PUSH_DIRECTORY_FILE, filePath);
+  rememberFileDialogDirectory(PUSH_DIRECTORY_FILE, path.dirname(filePath));
   runner.push(filePath, current.serial);
   return true;
 });

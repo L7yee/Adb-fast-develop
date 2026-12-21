@@ -154,6 +154,13 @@ app.on('browser-window-created', (_event, win) => {
         current.paths = await window.dashboard.getLogPaths();
         return current;
       })()`);
+      const pullLog = await win.webContents.executeJavaScript(`(() => {
+        const options = Array.from(document.querySelectorAll('#log-source option')).map(option => ({ value: option.value, text: option.textContent }));
+        const button = document.getElementById('pull-log');
+        return { options, buttonVisible: !!button && button.getClientRects().length > 0 };
+      })()`);
+      const expectedSources = ['/data/debuglogger', '/storage/emulated/0/debuglogger', '/data/ylog', '/storage/emulated/0/ylog'];
+      if (!pullLog.buttonVisible || pullLog.options.length !== 4 || pullLog.options.some((option, index) => option.value !== expectedSources[index] || !option.text.includes(index < 2 ? 'MTK' : '展锐'))) throw new Error(`Pull log controls failed: ${JSON.stringify(pullLog)}`);
       if (logs.heading !== '日志' || logs.cards !== 2 || !logs.commandHidden || logs.paths.kernel !== paths.kernel || logs.paths.logcat !== paths.logcat) throw new Error(`Log workspace failed: ${JSON.stringify(logs)}`);
       await win.webContents.executeJavaScript(`(() => {
         document.getElementById('kernel-path').value = ${JSON.stringify('C:\\Logs\\kernel.log')};

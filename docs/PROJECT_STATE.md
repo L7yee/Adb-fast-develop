@@ -1,20 +1,20 @@
 # 项目接手说明
 
-最后更新于 2026-12-14。此文件记录当前状态和长期决策；完整修改历史见 [CHANGELOG.md](../CHANGELOG.md)。接手时先核对实际 Git 状态，不把这里的日期当成文件永远有效的保证。
+最后更新于 2026-12-21。此文件记录当前状态和长期决策；完整修改历史见 [CHANGELOG.md](../CHANGELOG.md)。接手时先核对实际 Git 状态，不把这里的日期当成文件永远有效的保证。
 
 ## 当前基线
 
 | 项目 | 当前记录 |
 | --- | --- |
-| 本机源码 | `E:\workplace\项目\adb_dashboard`；其他机器以实际检出目录为准 |
+| 本机源码 | `E:\workplace\project\adb_dashboard`；其他机器以实际检出目录为准 |
 | GitHub | https://github.com/L7yee/Adb-fast-develop，公开仓库，MIT |
 | 主分支 | main |
 | 应用版本 | 2.2.0，见 electron/package.json 和 package-lock.json 根版本 |
 | 最新应用发布 | [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) |
 | 该发布的源码 | 263374933de1d4d4ca89d67a5380cb938127920c |
 | 上次发布验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
-| 当前工作 | 深色界面已改为单列指令和大幅输出区。15 项单元测试及模拟 ADB 的 Electron 界面检查通过。新版界面已在本机安装。 |
-| 上次本地打包 | 2026-12-14 以 `1f081fb` 生成 Windows x64 安装包、ZIP 及 `electron/dist/win-unpacked/`，安装后已核对程序与用户配置。APK 自动重试和文件推送仍待实机验证。 |
+| 当前工作 | 日志工作区支持拉取 MTK 和展锐日志目录。16 项单元测试与模拟 ADB 的 Electron 界面检查通过。厂商目录拉取待实机验证，已打包，未安装。 |
+| 上次本地打包 | 2026-12-21 生成 2.2.0 Windows x64 安装包、ZIP 及解包版，位于 `electron/dist/log-pull-20261221/`。已验证安装包内的 7z 数据和 ZIP 完整性，两个包的 app.asar 均与解包版一致。上次安装为 2026-12-14 的 `1f081fb`。 |
 
 上表的源码 hash 指最后一个应用 Release，文档提交会在它之后。当前仓库 HEAD 和每次 commit 的版本请运行 `node electron/scripts/history.js`，不要为保持上表而反复补写文档提交自身的 hash。
 
@@ -24,7 +24,8 @@
 - 使用深色可折叠单侧栏。顶部可搜索、管理和新建指令，Ctrl+F 聚焦搜索。屏幕概览在指令列表上方，右侧执行结果占主工作区大部分宽度，指令和输出分别滚动。
 - 每条指令占一行，悬停可查看完整命令，点击整行执行一次。保留编辑菜单，不添加实时监控或独立运行按钮。
 - 设备接入后自动尝试一次 `adb root` 并复查状态。现有实现容忍 root 重启导致的短暂掉线，连续 3 次未检测到设备后允许下次接入重新尝试；设备检测间隔为 5 秒。
-- 日志工作区分内核 `dmesg` 与 `logcat -d`，各自保存可编辑的绝对路径，再次写同一路径会覆盖旧文件。
+- 在日志工作区手选设备目录，MTK 为 `/data/debuglogger` 或 `/storage/emulated/0/debuglogger`，展锐为 `/data/ylog` 或 `/storage/emulated/0/ylog`。每次拉取前选择本地文件夹，独立记住上次目录。取消不发起传输。成功后显示所选文件夹下的 `debuglogger` 或 `ylog` 路径，同名文件可能被覆盖。
+- 展开「日志快照」可抓取内核 `dmesg` 与 `logcat -d`，各自保存可编辑的绝对路径，再次写同一路径会覆盖旧文件。
 - 「安装 APK」首次从 `E:\workplace\apk` 打开选择框，以后打开上次选 APK 的目录。
 - 普通安装使用 `adb -s SERIAL install -r -g FILE`，失败后自动尝试 `adb -s SERIAL install --abi arm64-v8a -r FILE`。遇到 `INSTALL_FAILED_DEPRECATED_SDK_VERSION` 时，先对当前方式添加 `--bypass-low-target-sdk-block` 重试一次。
 - 「推送文件」将单个本地文件传到当前设备的 `/sdcard/原文件名`，输出区显示结果并支持停止。文件选择框独立记住上次选推送文件的目录，首次使用系统默认目录。
@@ -34,13 +35,14 @@
 
 ## 发行与用户数据
 
+- 本项目由开发助手在修改应用后主动测试和打包 Windows 安装版及便携 ZIP。
 - 构建入口：`electron/` 中 `npm run dist`，生成安装版 EXE 和便携 ZIP；便携 ZIP 解压一次后运行文件夹内的 `ADB Dashboard.exe`。
 - `electron/dist/win-unpacked/ADB Dashboard.exe` 是已经解压的完整应用的一部分，启动快，不能只拿这一个 EXE 脱离旁边文件运行。
 - 早期 `ADB Dashboard 2.1.0.exe` 是每次启动都解压的自解压便携包，已停用这种发行方式。
 - dist、node_modules 被 Git 忽略，代码页看不到安装包是正常的；安装包在 GitHub Releases。Release 允许版本迭代，用户期望本地 dist 只保留当前发行文件。
 - 历史本机旧包/测速目录的清理曾被自动审批拦下。打包不会自动清除旧版本；接手时实际检查，不宣称已经清理，也不把过去的审批结果当成永久权限规则。
 - productName 为 ADB Dashboard，appId 为 `dev.l7yee.adbdashboard`；保持应用身份稳定，以便覆盖升级。
-- 自定义命令、窗口设置、日志路径和两个文件选择框的最近目录存放在 Electron userData，分别对应 commands.yaml、window.json、log-paths.json、apk-directory.json、push-directory.json。不要把用户配置替换为内置默认文件。
+- 自定义命令、窗口设置、日志路径和三个选择框的最近目录存放在 Electron userData，分别对应 commands.yaml、window.json、log-paths.json、apk-directory.json、push-directory.json、log-directory.json。不要把用户配置替换为内置默认文件。
 - GitHub 认证使用本机已有 Git 凭据；不要向用户索取私钥，也不要把 token、密钥或真实设备序列号写入交接文档。
 
 ## 代码入口与验证

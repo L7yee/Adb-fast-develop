@@ -64,7 +64,7 @@ function renderDevice() {
     : '连接设备后即可查看执行结果';
   $('device-dot').className = `status-dot ${connected ? 'connected' : device.state === 'disconnected' ? '' : 'error'}`;
   $('overview-device').textContent = connected ? device.serial : (names[device.state] || '检测中');
-  for (const id of ['install-apk', 'push-file']) {
+  for (const id of ['install-apk', 'push-file', 'pull-log']) {
     $(id).disabled = !connected;
   }
   for (const button of document.querySelectorAll('.capture-log')) button.disabled = !connected;
@@ -431,6 +431,7 @@ $('install-apk').addEventListener('click', async () => {
   try { await api.installApk(); }
   catch (error) { toast(error.message); }
 });
+$('pull-log').addEventListener('click', async () => { try { await api.pullLog($('log-source').value); } catch (error) { toast(error.message); } });
 $('push-file').addEventListener('click', async () => { try { await api.pushFile(); } catch (error) { toast(error.message); } });
 document.querySelectorAll('.choose-log-path').forEach((button) => button.addEventListener('click', async () => {
   try {

@@ -374,7 +374,13 @@ svg {
 .switch::before { content: ""; display: block; width: 18px; height: 18px; background: white; border-radius: 50%; box-shadow: 0 1px 3px #0003; transition: transform .15s; }
 .switch-row input:checked + .switch { background: var(--primary); }
 .switch-row input:checked + .switch::before { transform: translateX(15px); }
-.log-section > p, .log-card p { color: var(--secondary); font-size: 13px; margin: 6px 0 18px; }
+.log-snapshots > p, .log-card p { color: var(--secondary); font-size: 13px; margin: 6px 0 18px; }
+.log-pull { display: grid; gap: 10px; margin: 16px 0 24px; }
+.log-pull p { color: var(--secondary); font-size: 13px; margin: 0; }
+.log-pull label { font-size: 13px; }
+.log-pull select { min-width: 0; width: 100%; padding: 9px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.log-pull button { justify-self: start; }
+.log-snapshots summary { cursor: pointer; }
 .log-list { display: grid; gap: 16px; }
 .log-card {
   min-width: 0;

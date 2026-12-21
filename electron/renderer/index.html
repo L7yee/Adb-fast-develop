@@ -101,23 +101,37 @@
         </section>
         <section id="log-section" class="command-section log-section" hidden>
           <h2>抓取日志</h2>
-          <p>每次抓取都会覆盖同一路径下的旧文件。</p>
-          <div class="log-list">
-            <article class="log-card" data-log="kernel">
-              <header><span class="card-icon"><svg aria-hidden="true"><use href="#i-chip"></use></svg></span><h3>内核日志</h3><code>dmesg</code></header>
-              <p>读取内核消息，部分设备需要 Root 权限。</p>
-              <label for="kernel-path">保存路径</label>
-              <div class="file-field"><input id="kernel-path" aria-label="内核日志保存路径" type="text"><button class="button choose-log-path" data-kind="kernel">选择路径</button></div>
-              <button class="button primary capture-log" data-kind="kernel"><svg aria-hidden="true"><use href="#i-save"></use></svg>抓取并保存</button>
-            </article>
-            <article class="log-card" data-log="logcat">
-              <header><span class="card-icon"><svg aria-hidden="true"><use href="#i-logs"></use></svg></span><h3>Logcat 日志</h3><code>logcat -d</code></header>
-              <p>读取当前 Android 日志缓冲区。</p>
-              <label for="logcat-path">保存路径</label>
-              <div class="file-field"><input id="logcat-path" aria-label="Logcat 日志保存路径" type="text"><button class="button choose-log-path" data-kind="logcat">选择路径</button></div>
-              <button class="button primary capture-log" data-kind="logcat"><svg aria-hidden="true"><use href="#i-save"></use></svg>抓取并保存</button>
-            </article>
+          <div class="log-pull">
+            <p>如果无法读取 /data，请选择共享存储目录。同名文件可能被覆盖。</p>
+            <label for="log-source">设备日志目录</label>
+            <select id="log-source">
+              <option value="/data/debuglogger">MTK · /data/debuglogger</option>
+              <option value="/storage/emulated/0/debuglogger">MTK · /storage/emulated/0/debuglogger</option>
+              <option value="/data/ylog">展锐 · /data/ylog</option>
+              <option value="/storage/emulated/0/ylog">展锐 · /storage/emulated/0/ylog</option>
+            </select>
+            <button id="pull-log" class="button primary" disabled>选择目录并抓取</button>
           </div>
+          <details class="log-snapshots">
+            <summary>日志快照</summary>
+            <p>每次抓取都会覆盖同一路径下的旧文件。</p>
+            <div class="log-list">
+              <article class="log-card" data-log="kernel">
+                <header><span class="card-icon"><svg aria-hidden="true"><use href="#i-chip"></use></svg></span><h3>内核日志</h3><code>dmesg</code></header>
+                <p>读取内核消息，部分设备需要 Root 权限。</p>
+                <label for="kernel-path">保存路径</label>
+                <div class="file-field"><input id="kernel-path" aria-label="内核日志保存路径" type="text"><button class="button choose-log-path" data-kind="kernel">选择路径</button></div>
+                <button class="button primary capture-log" data-kind="kernel"><svg aria-hidden="true"><use href="#i-save"></use></svg>抓取并保存</button>
+              </article>
+              <article class="log-card" data-log="logcat">
+                <header><span class="card-icon"><svg aria-hidden="true"><use href="#i-logs"></use></svg></span><h3>Logcat 日志</h3><code>logcat -d</code></header>
+                <p>读取当前 Android 日志缓冲区。</p>
+                <label for="logcat-path">保存路径</label>
+                <div class="file-field"><input id="logcat-path" aria-label="Logcat 日志保存路径" type="text"><button class="button choose-log-path" data-kind="logcat">选择路径</button></div>
+                <button class="button primary capture-log" data-kind="logcat"><svg aria-hidden="true"><use href="#i-save"></use></svg>抓取并保存</button>
+              </article>
+            </div>
+          </details>
         </section>
         <section class="output-section" aria-label="执行结果">
           <div class="output-header"><svg aria-hidden="true"><use href="#i-terminal"></use></svg><h2>执行结果</h2><span id="output-state" class="output-pill" role="status">就绪</span></div>

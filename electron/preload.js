@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('dashboard', {
   setLogPath: (kind, filePath) => ipcRenderer.invoke('logs:path:set', kind, filePath),
   chooseLogPath: (kind) => ipcRenderer.invoke('logs:path:choose', kind),
   captureLog: (kind, filePath) => ipcRenderer.invoke('logs:capture', kind, filePath),
+  pullLog: (source) => ipcRenderer.invoke('logs:pull', source),
   stop: () => ipcRenderer.invoke('adb:stop'),
   installApk: () => ipcRenderer.invoke('apk:install'),
   pushFile: () => ipcRenderer.invoke('adb:push'),

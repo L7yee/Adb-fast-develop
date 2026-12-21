@@ -2,6 +2,8 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const LOG_SOURCES = ['/data/debuglogger', '/storage/emulated/0/debuglogger', '/data/ylog', '/storage/emulated/0/ylog'];
+
 function collect(args, timeout = 10000) {
   return new Promise((resolve, reject) => {
     const child = spawn('adb', args, { windowsHide: true, shell: false });
@@ -91,6 +93,16 @@ class AdbRunner {
     this.runArgs(command, ['-s', serial, 'push', filePath, destination]);
   }
 
+  pullLog(source, directory, serial) {
+    const command = {
+      id: '__pull_log__',
+      label: '抓取日志',
+      commandLine: `adb pull "${source}" "${directory}"`,
+      savedPath: path.join(directory, path.posix.basename(source))
+    };
+    this.runArgs(command, ['-s', serial, 'pull', source, directory]);
+  }
+
   runArgs(command, args, savePath = null, timeout = null) {
     this.stop();
     const sequence = this.sequence;
@@ -121,7 +133,7 @@ class AdbRunner {
       if (code !== 0) { this.send({ type: 'error', message: child.killed ? '命令执行超时或已停止' : (stderr.trim() || stdout.trim() || `命令退出码 ${code}`) }); return; }
       try {
         if (savePath) fs.writeFileSync(savePath, stdout, 'utf8');
-        this.send({ type: 'complete', output: stdout.trim(), label: command.label, id: command.id, shell: command.shell_command, savedPath: savePath });
+        this.send({ type: 'complete', output: stdout.trim(), label: command.label, id: command.id, shell: command.shell_command, savedPath: command.savedPath || savePath });
       } catch (error) { this.send({ type: 'error', message: `日志保存失败：${error.message}` }); }
     });
   }
@@ -175,4 +187,4 @@ class AdbRunner {
   }
 }
 
-module.exports = { AdbRunner, checkDevice, rootDevice, parseDevices, shellArgs, collect };
+module.exports = { LOG_SOURCES, AdbRunner, checkDevice, rootDevice, parseDevices, shellArgs, collect };
