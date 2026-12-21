@@ -14,7 +14,7 @@
 | 该发布的源码 | 263374933de1d4d4ca89d67a5380cb938127920c |
 | 上次发布验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
 | 当前工作 | 日志工作区支持拉取 MTK 和展锐日志目录。16 项单元测试与模拟 ADB 的 Electron 界面检查通过。厂商目录拉取待实机验证，已打包，未安装。 |
-| 上次本地打包 | 2026-12-21 生成 2.2.0 Windows x64 安装包、ZIP 及解包版，位于 `electron/dist/log-pull-20261221/`。已验证安装包内的 7z 数据和 ZIP 完整性，两个包的 app.asar 均与解包版一致。上次安装为 2026-12-14 的 `1f081fb`。 |
+| 上次本地打包 | 2026-12-21 生成 2.2.0 Windows x64 安装包、ZIP 及解包版，已更新到固定目录 `electron/dist/`。已验证安装包内的 7z 数据和 ZIP 完整性，两个包的 app.asar 均与解包版一致。上次安装为 2026-12-14 的 `1f081fb`。 |
 
 上表的源码 hash 指最后一个应用 Release，文档提交会在它之后。当前仓库 HEAD 和每次 commit 的版本请运行 `node electron/scripts/history.js`，不要为保持上表而反复补写文档提交自身的 hash。
 
@@ -36,7 +36,7 @@
 ## 发行与用户数据
 
 - 本项目由开发助手在修改应用后主动测试和打包 Windows 安装版及便携 ZIP。
-- 构建入口：`electron/` 中 `npm run dist`，生成安装版 EXE 和便携 ZIP；便携 ZIP 解压一次后运行文件夹内的 `ADB Dashboard.exe`。
+- 本地打包时在 `electron/` 中运行 `npm run dist -- --x64`，生成安装版 EXE 和便携 ZIP，并更新固定的 `electron/dist/win-unpacked/ADB Dashboard.exe`。桌面和开始菜单的 ADB Dashboard 快捷方式均指向该程序，不按日期或提交创建新的启动目录。保留原有用户数据。便携 ZIP 解压一次后运行文件夹内的 `ADB Dashboard.exe`。
 - `electron/dist/win-unpacked/ADB Dashboard.exe` 是已经解压的完整应用的一部分，启动快，不能只拿这一个 EXE 脱离旁边文件运行。
 - 早期 `ADB Dashboard 2.1.0.exe` 是每次启动都解压的自解压便携包，已停用这种发行方式。
 - dist、node_modules 被 Git 忽略，代码页看不到安装包是正常的；安装包在 GitHub Releases。Release 允许版本迭代，用户期望本地 dist 只保留当前发行文件。
