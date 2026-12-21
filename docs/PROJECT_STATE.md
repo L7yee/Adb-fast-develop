@@ -9,12 +9,12 @@
 | 本机源码 | `E:\workplace\project\adb_dashboard`；其他机器以实际检出目录为准 |
 | GitHub | https://github.com/L7yee/Adb-fast-develop，公开仓库，MIT |
 | 主分支 | main |
-| 应用版本 | 2.2.0，见 electron/package.json 和 package-lock.json 根版本 |
-| 最新应用发布 | [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) |
-| 该发布的源码 | 263374933de1d4d4ca89d67a5380cb938127920c |
-| 上次发布验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
-| 当前工作 | 日志工作区支持自定义 MTK 和展锐日志的本地文件夹名。17 项单元测试和 Electron 界面检查通过，另用本机 ADB 客户端连接模拟设备验证中文目录。厂商目录拉取待实机验证，已打包，未安装。 |
-| 上次本地打包 | 2026-12-21 生成 2.2.0 Windows x64 安装包、ZIP 及解包版，已更新到固定目录 `electron/dist/`。已验证安装包内的 7z 数据和 ZIP 完整性，两个包的 app.asar 均与解包版一致。上次安装为 2026-12-14 的 `1f081fb`。 |
+| 应用版本 | 2.3.0，见 electron/package.json 和 package-lock.json 根版本 |
+| 最新应用发布 | [v2.3.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.3.0) |
+| 该发布的源码 | 80125a4bd08feedc2139a984bc08ccc8977b2300 |
+| 上次发布验证 | 2026-12-21 通过 17 项单元测试和 Electron 界面回归。GitHub 最新正式版及两个公开下载链接已核实，大小和 SHA-256 与本地一致。 |
+| 当前工作 | 日志工作区支持自定义 MTK 和展锐日志的本地文件夹名。17 项单元测试和 Electron 界面检查通过，另用本机 ADB 客户端连接模拟设备验证中文目录。厂商目录拉取待实机验证，已发布，已从固定入口启动解包版。 |
+| 上次本地打包 | 2026-12-21 生成 2.3.0 Windows x64 安装包、ZIP 及解包版，已更新到固定目录 `electron/dist/`。已验证安装包内的 7z 数据和 ZIP 完整性，两个包的 app.asar 均与解包版一致。已从桌面快捷方式启动 2.3.0，5 个用户配置文件未变。上次安装为 2026-12-14 的 `1f081fb`。 |
 
 上表的源码 hash 指最后一个应用 Release，文档提交会在它之后。当前仓库 HEAD 和每次 commit 的版本请运行 `node electron/scripts/history.js`，不要为保持上表而反复补写文档提交自身的 hash。
 

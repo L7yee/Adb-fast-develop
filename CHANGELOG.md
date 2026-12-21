@@ -6,6 +6,27 @@
 
 ## 未发布
 
+- 2026-10-30：建立本文件、`docs/PROJECT_STATE.md` 和新对话接手流程；增加只读的 commit/版本清单命令，包含早期根目录 `package.json` 的版本读取。
+- 当时应用版本为 2.2.0，记录流程的改动仅涉及文档和历史查询工具。
+- 验证：历史命令与已有 12 个应用提交的版本、3 个发布标签逐一对照；检查命令从根目录与 `electron/` 均可运行，且不会修改工作区。
+
+## 已发布版本
+
+| 版本 | 发布日期 | 源码 commit | 主要改动 | 当次验证 |
+| --- | --- | --- | --- | --- |
+| [v2.3.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.3.0) | 2026-12-21 | [80125a4](https://github.com/L7yee/Adb-fast-develop/commit/80125a4bd08feedc2139a984bc08ccc8977b2300) | MTK 和展锐日志拉取、自定义中文目录、APK 自动重试、文件推送、单侧栏与指令搜索 | 17 项单元测试、Electron 界面回归、Windows x64 打包、公开下载和 SHA-256 校验通过 |
+| [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) | 2026-10-28 | [2633749](https://github.com/L7yee/Adb-fast-develop/commit/2633749) | 屏幕概览显示分辨率、Panel、LCD ID、DDI；接入读取一次、手动刷新和来源提示；兼容 cmdline、bootconfig、属性及常见屏幕节点 | 9 项测试、界面检查及 Unisoc 实机读取；两种发行文件上传后核对大小与 SHA256 |
+| [v2.1.2](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.1.2) | 2026-10-27 | [89260be](https://github.com/L7yee/Adb-fast-develop/commit/89260be) | 所需 DPI 时钟数值和单位改为 Hz | 6 项测试、界面检查；默认样例 191,289,600 Hz；发行文件校验 |
+| [v2.1.1](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.1.1) | 2026-10-26 | [82868d0](https://github.com/L7yee/Adb-fast-develop/commit/82868d0) | 将每次启动解压的便携 EXE 改为只需解压一次的 ZIP；首次在 GitHub Release 提供安装包和便携 ZIP | 6 项测试、ZIP 内容和包内版本检查；发行文件校验 |
+
+### v2.3.0 下载与验证
+
+- [Windows x64 安装包](https://github.com/L7yee/Adb-fast-develop/releases/download/v2.3.0/ADB.Dashboard.Setup.2.3.0.exe) 112,271,884 字节，SHA-256 为 `6dc07a9c9dd712a5a6da482a870e999241c59fe5ca059a60d271cc4ed2cd7598`。
+- [Windows x64 便携 ZIP](https://github.com/L7yee/Adb-fast-develop/releases/download/v2.3.0/ADB.Dashboard-2.3.0-win.zip) 153,407,724 字节，SHA-256 为 `f1c90503634b7b7430755118af5d5fc6a3a27215e569d01da6d946f509463695`。
+- GitHub 最新正式版为 v2.3.0，两项公开下载均返回 HTTP 200，GitHub 报告的大小与摘要和本地一致。两包内的 app.asar 与固定入口的解包版一致，16 个应用文件与源码一致。已用原快捷方式启动 2.3.0，5 个用户配置文件校验值未变。未重新安装，厂商日志、文件推送及 APK 兼容重试仍待实机验证。
+
+### v2.3.0 发布前开发记录
+
 - 2026-12-21 「抓取日志」新增可选的本地文件夹名。支持中文和空格，拒绝非法名称和已存在的自定义目录。留空时保留原有行为。
 - 17 项单元测试与 Electron 模拟界面检查通过。用本机 ADB 37.0.1 客户端连接本地模拟设备，验证四条来源路径、中文名和嵌套文件，未连接实体手机。Windows x64 安装包与 ZIP 已重新生成，校验通过，两个包的应用内容均与桌面快捷方式指向的解包版一致。
 
@@ -25,18 +46,6 @@
 
 - 2026-12-08：安装 APK 默认从 `E:\workplace\apk` 选择文件，可在侧栏修改并保存目录。新增 arm64-v8a 兼容安装和文件推送，选中的本地文件会以原名写入设备 `/sdcard/`。
 - 验证：11 项单元测试通过，Electron 界面回归和模拟 ADB 检查通过，覆盖目录默认值、保存与取消、两种安装参数、推送的设备校验和结果显示。实机传输与安装待验证。
-
-- 2026-10-30：建立本文件、`docs/PROJECT_STATE.md` 和新对话接手流程；增加只读的 commit/版本清单命令，包含早期根目录 `package.json` 的版本读取。
-- 当时应用版本为 2.2.0，记录流程的改动仅涉及文档和历史查询工具。
-- 验证：历史命令与已有 12 个应用提交的版本、3 个发布标签逐一对照；检查命令从根目录与 `electron/` 均可运行，且不会修改工作区。
-
-## 已发布版本
-
-| 版本 | 发布日期 | 源码 commit | 主要改动 | 当次验证 |
-| --- | --- | --- | --- | --- |
-| [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) | 2026-10-28 | [2633749](https://github.com/L7yee/Adb-fast-develop/commit/2633749) | 屏幕概览显示分辨率、Panel、LCD ID、DDI；接入读取一次、手动刷新和来源提示；兼容 cmdline、bootconfig、属性及常见屏幕节点 | 9 项测试、界面检查及 Unisoc 实机读取；两种发行文件上传后核对大小与 SHA256 |
-| [v2.1.2](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.1.2) | 2026-10-27 | [89260be](https://github.com/L7yee/Adb-fast-develop/commit/89260be) | 所需 DPI 时钟数值和单位改为 Hz | 6 项测试、界面检查；默认样例 191,289,600 Hz；发行文件校验 |
-| [v2.1.1](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.1.1) | 2026-10-26 | [82868d0](https://github.com/L7yee/Adb-fast-develop/commit/82868d0) | 将每次启动解压的便携 EXE 改为只需解压一次的 ZIP；首次在 GitHub Release 提供安装包和便携 ZIP | 6 项测试、ZIP 内容和包内版本检查；发行文件校验 |
 
 ## 早期提交 · 未建立发布标签
 
