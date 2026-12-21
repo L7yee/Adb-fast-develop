@@ -4,6 +4,14 @@ const path = require('node:path');
 
 const LOG_SOURCES = ['/data/debuglogger', '/storage/emulated/0/debuglogger', '/data/ylog', '/storage/emulated/0/ylog'];
 
+function validateLogName(name = '') {
+  if (typeof name !== 'string') throw new Error('日志文件夹名称无效');
+  const invalid = /^[. ]+$|[<>:"/\\|?*\x00-\x1f]|[. ]$/;
+  const reserved = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\..*)?$/i;
+  if (name && (invalid.test(name) || reserved.test(name))) throw new Error('日志文件夹名称无效');
+  return name;
+}
+
 function collect(args, timeout = 10000) {
   return new Promise((resolve, reject) => {
     const child = spawn('adb', args, { windowsHide: true, shell: false });
@@ -93,20 +101,35 @@ class AdbRunner {
     this.runArgs(command, ['-s', serial, 'push', filePath, destination]);
   }
 
-  pullLog(source, directory, serial) {
+  pullLog(source, directory, serial, name = '') {
+    validateLogName(name);
+    const destination = name ? path.join(directory, name) : directory;
+    if (name) {
+      try { fs.mkdirSync(destination); }
+      catch (error) {
+        if (error.code === 'EEXIST') throw new Error('日志文件夹已存在，请换名字');
+        throw error;
+      }
+    }
     const command = {
       id: '__pull_log__',
       label: '抓取日志',
-      commandLine: `adb pull "${source}" "${directory}"`,
-      savedPath: path.join(directory, path.posix.basename(source))
+      commandLine: name ? `adb pull "${source}/." "." (目录: ${destination})` : `adb pull "${source}" "${destination}"`,
+      savedPath: name ? destination : path.join(directory, path.posix.basename(source)),
+      createdDirectory: name ? destination : null
     };
-    this.runArgs(command, ['-s', serial, 'pull', source, directory]);
+    try { this.runArgs(command, ['-s', serial, 'pull', name ? `${source}/.` : source, name ? '.' : destination]); }
+    catch (error) {
+      if (name) { try { fs.rmdirSync(destination); } catch {} }
+      throw error;
+    }
   }
 
   runArgs(command, args, savePath = null, timeout = null) {
+    const cwd = command.createdDirectory;
     this.stop();
     const sequence = this.sequence;
-    const child = this.spawnAdb('adb', args, { windowsHide: true, shell: false });
+    const child = this.spawnAdb('adb', args, { windowsHide: true, shell: false, ...(cwd ? { cwd } : {}) });
     this.child = child;
     this.send({ type: 'start', id: command.id, label: command.label, shell: command.shell_command, commandLine: command.commandLine });
     let stdout = '';
@@ -127,6 +150,9 @@ class AdbRunner {
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      if (cwd && (failed || code !== 0 || sequence !== this.sequence)) {
+        try { fs.rmdirSync(cwd); } catch { /* Preserve any files already pulled. */ }
+      }
       if (sequence !== this.sequence) return;
       this.child = null;
       if (failed) return;
@@ -187,4 +213,4 @@ class AdbRunner {
   }
 }
 
-module.exports = { LOG_SOURCES, AdbRunner, checkDevice, rootDevice, parseDevices, shellArgs, collect };
+module.exports = { validateLogName, LOG_SOURCES, AdbRunner, checkDevice, rootDevice, parseDevices, shellArgs, collect };

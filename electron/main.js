@@ -2,7 +2,7 @@ const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { CommandStore } = require('./config');
-const { AdbRunner, checkDevice, rootDevice, LOG_SOURCES } = require('./adb');
+const { AdbRunner, checkDevice, rootDevice, LOG_SOURCES, validateLogName } = require('./adb');
 const { readDisplayInfo } = require('./display-info');
 
 let window;
@@ -166,7 +166,8 @@ ipcMain.handle('logs:capture', async (_event, kind, filePath) => {
   runner.run({ ...LOG_COMMANDS[kind], requires_root: kind === 'kernel' && current.root }, current.serial, destination);
   return true;
 });
-ipcMain.handle('logs:pull', async (_event, source) => {
+ipcMain.handle('logs:pull', async (_event, source, name = '') => {
+  validateLogName(name);
   if (!LOG_SOURCES.includes(source)) throw new Error('日志目录无效');
   const current = await refreshDevice();
   if (current.state !== 'connected') throw new Error(current.message || '设备未连接');
@@ -178,7 +179,7 @@ ipcMain.handle('logs:pull', async (_event, source) => {
   if (choice.canceled) return false;
   const [directory] = choice.filePaths;
   rememberFileDialogDirectory(LOG_DIRECTORY_FILE, directory);
-  runner.pullLog(source, directory, current.serial);
+  runner.pullLog(source, directory, current.serial, name);
   return true;
 });
 ipcMain.handle('adb:stop', () => { runner.stop(); return true; });

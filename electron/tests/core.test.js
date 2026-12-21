@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { CommandStore, normalizeCommand } = require('../config');
-const { LOG_SOURCES, AdbRunner, rootDevice, parseDevices, shellArgs } = require('../adb');
+const { validateLogName, LOG_SOURCES, AdbRunner, rootDevice, parseDevices, shellArgs } = require('../adb');
 const { calculateMipiClock } = require('../renderer/mipi-clock');
 
 test('imports valid commands from the existing YAML and persists edits', () => {
@@ -186,4 +186,34 @@ test('pulls log directories with argument arrays and reports results', () => {
     runner.stop(); child.emit('close', 1);
     assert.equal(events.at(-1).type, 'stopped');
   }
+});
+
+test('validates custom log folder names and rejects existing destinations', () => {
+  for (const name of ['.', '..', 'a/b', 'a\\b', 'bad:', 'name.', 'name ', 'CON', 'lpt1.txt', 42, null]) assert.throws(() => validateLogName(name), /无效/);
+  assert.equal(validateLogName(''), '');
+  assert.equal(validateLogName('中文 日志'), '中文 日志');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-test-'));
+  try {
+    const events = [];
+    let child;
+    const runner = new AdbRunner(event => events.push(event), (file, args, options) => {
+      assert.deepEqual(args, ['-s', 'DEVICE', 'pull', '/data/ylog/.', '.']);
+      assert.equal(options.cwd, path.join(directory, '中文 日志'));
+      assert.equal(options.shell, false);
+      child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+      return child;
+    });
+    runner.pullLog('/data/ylog', directory, 'DEVICE', '中文 日志');
+    child.emit('close', 0);
+    assert.equal(events.at(-1).savedPath, path.join(directory, '中文 日志'));
+    assert.throws(() => runner.pullLog('/data/ylog', directory, 'DEVICE', '中文 日志'), /已存在/);
+    fs.rmdirSync(path.join(directory, '中文 日志'));
+    runner.pullLog('/data/ylog', directory, 'DEVICE', '中文 日志');
+    child.emit('close', 1);
+    assert.equal(fs.existsSync(path.join(directory, '中文 日志')), false);
+    runner.pullLog('/data/ylog', directory, 'DEVICE', '中文 日志');
+    fs.writeFileSync(path.join(directory, '中文 日志', 'partial'), 'data');
+    child.emit('close', 1);
+    assert.equal(fs.existsSync(path.join(directory, '中文 日志', 'partial')), true);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });

@@ -431,7 +431,14 @@ $('install-apk').addEventListener('click', async () => {
   try { await api.installApk(); }
   catch (error) { toast(error.message); }
 });
-$('pull-log').addEventListener('click', async () => { try { await api.pullLog($('log-source').value); } catch (error) { toast(error.message); } });
+$('pull-log').addEventListener('click', async () => {
+  $('log-pull-error').hidden = true;
+  try { await api.pullLog($('log-source').value, $('log-name').value); }
+  catch (error) {
+    $('log-pull-error').textContent = error.message.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '');
+    $('log-pull-error').hidden = false;
+  }
+});
 $('push-file').addEventListener('click', async () => { try { await api.pushFile(); } catch (error) { toast(error.message); } });
 document.querySelectorAll('.choose-log-path').forEach((button) => button.addEventListener('click', async () => {
   try {

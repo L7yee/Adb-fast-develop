@@ -102,7 +102,7 @@
         <section id="log-section" class="command-section log-section" hidden>
           <h2>抓取日志</h2>
           <div class="log-pull">
-            <p>如果无法读取 /data，请选择共享存储目录。同名文件可能被覆盖。</p>
+            <p>如果无法读取 /data，请选择共享存储目录。</p>
             <label for="log-source">设备日志目录</label>
             <select id="log-source">
               <option value="/data/debuglogger">MTK · /data/debuglogger</option>
@@ -110,6 +110,10 @@
               <option value="/data/ylog">展锐 · /data/ylog</option>
               <option value="/storage/emulated/0/ylog">展锐 · /storage/emulated/0/ylog</option>
             </select>
+            <label for="log-name">本地文件夹名（可选）</label>
+            <input id="log-name" type="text" placeholder="例如：相机闪退 01" maxlength="255" aria-describedby="log-name-help log-pull-error">
+            <p id="log-name-help">自定义名称不能重复。留空使用 debuglogger 或 ylog，同名文件可能被覆盖。</p>
+            <p id="log-pull-error" role="alert" hidden></p>
             <button id="pull-log" class="button primary" disabled>选择目录并抓取</button>
           </div>
           <details class="log-snapshots">

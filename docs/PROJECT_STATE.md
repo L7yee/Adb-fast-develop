@@ -13,7 +13,7 @@
 | 最新应用发布 | [v2.2.0](https://github.com/L7yee/Adb-fast-develop/releases/tag/v2.2.0) |
 | 该发布的源码 | 263374933de1d4d4ca89d67a5380cb938127920c |
 | 上次发布验证 | 9 项测试、Electron 界面检查、Unisoc 实机屏幕信息读取、打包及远程资产校验通过（2026-10-28） |
-| 当前工作 | 日志工作区支持拉取 MTK 和展锐日志目录。16 项单元测试与模拟 ADB 的 Electron 界面检查通过。厂商目录拉取待实机验证，已打包，未安装。 |
+| 当前工作 | 日志工作区支持自定义 MTK 和展锐日志的本地文件夹名。17 项单元测试和 Electron 界面检查通过，另用本机 ADB 客户端连接模拟设备验证中文目录。厂商目录拉取待实机验证，已打包，未安装。 |
 | 上次本地打包 | 2026-12-21 生成 2.2.0 Windows x64 安装包、ZIP 及解包版，已更新到固定目录 `electron/dist/`。已验证安装包内的 7z 数据和 ZIP 完整性，两个包的 app.asar 均与解包版一致。上次安装为 2026-12-14 的 `1f081fb`。 |
 
 上表的源码 hash 指最后一个应用 Release，文档提交会在它之后。当前仓库 HEAD 和每次 commit 的版本请运行 `node electron/scripts/history.js`，不要为保持上表而反复补写文档提交自身的 hash。
@@ -24,7 +24,7 @@
 - 使用深色可折叠单侧栏。顶部可搜索、管理和新建指令，Ctrl+F 聚焦搜索。屏幕概览在指令列表上方，右侧执行结果占主工作区大部分宽度，指令和输出分别滚动。
 - 每条指令占一行，悬停可查看完整命令，点击整行执行一次。保留编辑菜单，不添加实时监控或独立运行按钮。
 - 设备接入后自动尝试一次 `adb root` 并复查状态。现有实现容忍 root 重启导致的短暂掉线，连续 3 次未检测到设备后允许下次接入重新尝试；设备检测间隔为 5 秒。
-- 在日志工作区手选设备目录，MTK 为 `/data/debuglogger` 或 `/storage/emulated/0/debuglogger`，展锐为 `/data/ylog` 或 `/storage/emulated/0/ylog`。每次拉取前选择本地文件夹，独立记住上次目录。取消不发起传输。成功后显示所选文件夹下的 `debuglogger` 或 `ylog` 路径，同名文件可能被覆盖。
+- 在日志工作区手选设备目录，MTK 为 `/data/debuglogger` 或 `/storage/emulated/0/debuglogger`，展锐为 `/data/ylog` 或 `/storage/emulated/0/ylog`。每次拉取前选择本地文件夹，独立记住上次目录。取消不发起传输。填写「本地文件夹名」时，在所选目录内新建该文件夹并直接拉取日志内容，重名停止。为避免 Windows ADB 截断中文路径，使用新文件夹作为工作目录，执行 `adb pull 设备目录/. .`。失败后只尝试清理本次新建的空目录。名称留空仍使用 `debuglogger` 或 `ylog`，同名文件可能被覆盖。
 - 展开「日志快照」可抓取内核 `dmesg` 与 `logcat -d`，各自保存可编辑的绝对路径，再次写同一路径会覆盖旧文件。
 - 「安装 APK」首次从 `E:\workplace\apk` 打开选择框，以后打开上次选 APK 的目录。
 - 普通安装使用 `adb -s SERIAL install -r -g FILE`，失败后自动尝试 `adb -s SERIAL install --abi arm64-v8a -r FILE`。遇到 `INSTALL_FAILED_DEPRECATED_SDK_VERSION` 时，先对当前方式添加 `--bypass-low-target-sdk-block` 重试一次。
