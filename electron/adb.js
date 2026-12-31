@@ -4,6 +4,13 @@ const path = require('node:path');
 
 const LOG_SOURCES = ['/data/debuglogger', '/storage/emulated/0/debuglogger', '/data/ylog', '/storage/emulated/0/ylog'];
 
+function normalizeLogSource(source) {
+  if (typeof source !== 'string' || !source.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(source)) throw new Error('手机目录无效，请输入以 / 开头的完整目录');
+  const parts = source.split('/').filter(Boolean);
+  if (!parts.length || parts.some(part => part === '.' || part === '..')) throw new Error('手机目录无效，请输入以 / 开头的完整目录');
+  return '/' + parts.join('/');
+}
+
 function validateLogName(name = '') {
   if (typeof name !== 'string') throw new Error('日志文件夹名称无效');
   const invalid = /^[. ]+$|[<>:"/\\|?*\x00-\x1f]|[. ]$/;
@@ -102,6 +109,8 @@ class AdbRunner {
   }
 
   pullLog(source, directory, serial, name = '') {
+    source = normalizeLogSource(source);
+    if (name === '' && !LOG_SOURCES.includes(source)) name = path.posix.basename(source);
     validateLogName(name);
     const destination = name ? path.join(directory, name) : directory;
     if (name) {
@@ -213,4 +222,4 @@ class AdbRunner {
   }
 }
 
-module.exports = { validateLogName, LOG_SOURCES, AdbRunner, checkDevice, rootDevice, parseDevices, shellArgs, collect };
+module.exports = { normalizeLogSource, validateLogName, LOG_SOURCES, AdbRunner, checkDevice, rootDevice, parseDevices, shellArgs, collect };

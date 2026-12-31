@@ -431,13 +431,35 @@ $('install-apk').addEventListener('click', async () => {
   try { await api.installApk(); }
   catch (error) { toast(error.message); }
 });
+function showLogDirectory(directory) {
+  $('log-pull-error').hidden = true;
+  $('log-directory').textContent = directory || '每次选择';
+  $('reset-log-directory').hidden = !directory;
+  $('choose-log-directory').textContent = directory ? '更改保存位置' : '固定保存位置';
+  $('pull-log').textContent = directory ? '抓取日志' : '选择目录并抓取';
+}
+function logPullError(error) {
+  $('log-pull-error').textContent = error.message.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '');
+  $('log-pull-error').hidden = false;
+}
+$('custom-log-source').value = localStorage.getItem('custom-log-source') || '';
+$('log-source').addEventListener('change', () => { $('custom-log-fields').hidden = $('log-source').value !== 'custom'; });
+api.getLogDirectory().then(showLogDirectory).catch(logPullError);
+$('choose-log-directory').addEventListener('click', async () => {
+  try { const directory = await api.chooseLogDirectory(); if (directory !== null) showLogDirectory(directory); }
+  catch (error) { logPullError(error); }
+});
+$('reset-log-directory').addEventListener('click', async () => {
+  try { showLogDirectory(await api.resetLogDirectory()); } catch (error) { logPullError(error); }
+});
 $('pull-log').addEventListener('click', async () => {
   $('log-pull-error').hidden = true;
-  try { await api.pullLog($('log-source').value, $('log-name').value); }
-  catch (error) {
-    $('log-pull-error').textContent = error.message.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '');
-    $('log-pull-error').hidden = false;
-  }
+  const custom = $('log-source').value === 'custom';
+  const source = custom ? $('custom-log-source').value : $('log-source').value;
+  try {
+    const started = await api.pullLog(source, $('log-name').value);
+    if (started && custom) localStorage.setItem('custom-log-source', source);
+  } catch (error) { logPullError(error); }
 });
 $('push-file').addEventListener('click', async () => { try { await api.pushFile(); } catch (error) { toast(error.message); } });
 document.querySelectorAll('.choose-log-path').forEach((button) => button.addEventListener('click', async () => {

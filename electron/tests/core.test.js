@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { CommandStore, normalizeCommand } = require('../config');
-const { validateLogName, LOG_SOURCES, AdbRunner, rootDevice, parseDevices, shellArgs } = require('../adb');
+const { normalizeLogSource, validateLogName, LOG_SOURCES, AdbRunner, rootDevice, parseDevices, shellArgs } = require('../adb');
 const { calculateMipiClock } = require('../renderer/mipi-clock');
 
 test('imports valid commands from the existing YAML and persists edits', () => {
@@ -215,5 +215,26 @@ test('validates custom log folder names and rejects existing destinations', () =
     fs.writeFileSync(path.join(directory, '中文 日志', 'partial'), 'data');
     child.emit('close', 1);
     assert.equal(fs.existsSync(path.join(directory, '中文 日志', 'partial')), true);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('normalizes device paths and defaults custom destinations to their basename', () => {
+  for (const source of [null, 12, '', '/', 'relative', '/a/../b', '/a/./b', '/a\\b', '/a\n']) {
+    assert.throws(() => normalizeLogSource(source), /无效/);
+  }
+  assert.equal(normalizeLogSource('//data///中文 日志/'), '/data/中文 日志');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'custom-log-'));
+  try {
+    let child;
+    const runner = new AdbRunner(() => {}, (file, args, options) => {
+      assert.deepEqual(args, ['-s', 'DEVICE', 'pull', '/data/中文 日志/.', '.']);
+      assert.equal(options.cwd, path.join(directory, '中文 日志'));
+      child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+      return child;
+    });
+    runner.pullLog('//data//中文 日志/', directory, 'DEVICE');
+    child.emit('close', 0);
+    assert.throws(() => runner.pullLog('/data/中文 日志', directory, 'DEVICE'), /已存在/);
+    assert.throws(() => runner.pullLog('/data/CON', directory, 'DEVICE'), /无效/);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });

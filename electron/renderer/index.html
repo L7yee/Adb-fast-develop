@@ -109,10 +109,14 @@
               <option value="/storage/emulated/0/debuglogger">MTK · /storage/emulated/0/debuglogger</option>
               <option value="/data/ylog">展锐 · /data/ylog</option>
               <option value="/storage/emulated/0/ylog">展锐 · /storage/emulated/0/ylog</option>
+              <option value="custom">自定义目录</option>
             </select>
+            <div id="custom-log-fields" hidden><label for="custom-log-source">手机目录绝对路径</label><input id="custom-log-source" type="text" placeholder="例如：/sdcard/logs"></div>
             <label for="log-name">本地文件夹名（可选）</label>
             <input id="log-name" type="text" placeholder="例如：相机闪退 01" maxlength="255" aria-describedby="log-name-help log-pull-error">
-            <p id="log-name-help">自定义名称不能重复。留空使用 debuglogger 或 ylog，同名文件可能被覆盖。</p>
+            <p id="log-name-help">留空时沿用手机上的文件夹名。仅四个预设路径在留空时可能覆盖同名文件。</p>
+            <p>电脑保存位置：<span id="log-directory">每次选择</span></p>
+            <div class="log-directory-actions"><button id="choose-log-directory" class="button">固定保存位置</button><button id="reset-log-directory" class="button" hidden>恢复每次选择</button></div>
             <p id="log-pull-error" role="alert" hidden></p>
             <button id="pull-log" class="button primary" disabled>选择目录并抓取</button>
           </div>
